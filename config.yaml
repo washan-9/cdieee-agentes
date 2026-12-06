@@ -1,0 +1,23 @@
+llm:
+  base_url: "https://generativelanguage.googleapis.com/v1beta/openai/"  # o el de OpenAI/Groq/OpenRouter
+  model: "gemini-2.5-flash"         # verificar el nombre vigente del modelo
+  api_key_env: "LLM_API_KEY"
+  temperature: 0
+  max_output_tokens: 4096
+  request_timeout_s: 120
+  retry: {max_retries: 5, backoff_s: 10}   # para límites de la capa gratuita
+
+budget:
+  max_llm_calls_total: 30   # IGUAL para A1–A4 (presupuesto compartido)
+  run_timeout_s: 900
+
+experiment:
+  projects: [P1_catalogo, P2_existencias, P3_movimientos, P4_reservas, P5_auditoria, P6_reposicion]
+  archs: [A1, A2, A3, A4]
+  reps: 3
+  seed: 2026
+
+sonar:
+  enabled: true
+  host: "http://localhost:9000"
+  token_env: "SONAR_TOKEN"

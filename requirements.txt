@@ -1,0 +1,11 @@
+fastapi
+httpx
+pytest
+openai
+pyyaml
+python-dotenv
+radon
+pandas
+scipy
+matplotlib
+requests

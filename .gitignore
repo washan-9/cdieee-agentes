@@ -1,0 +1,17 @@
+# Secretos
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Copias de trabajo de los agentes
+workdirs/
+
+# Resultados crudos (se versionan solo results.csv, tablas y figuras)
+results/*
+!results/results.csv
+!results/tables/
+!results/figures/
