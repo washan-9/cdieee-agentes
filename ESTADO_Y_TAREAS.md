@@ -25,6 +25,7 @@ Detalle completo en `CLAUDE.md` y `docs/01…06`.
 | Análisis (tablas, Friedman, figuras) | ✅ Hecho | `eval/analyze.py` → `results/tables/`, `results/figures/` |
 | Corrida piloto `--reps 1` (24 trayectorias) | ✅ Hecho ($0.10, 40 min) | `results/results.csv` |
 | Tabla "Configuración experimental" para el paper | ✅ Redactada | `docs/paper/configuracion_experimental.md` |
+| Proyectos más grandes y difíciles (opción 2) | ❌ Pendiente — **siguiente paso** | Paquete A |
 | Corrida completa `--reps 3` (72 trayectorias) | ❌ Pendiente | — |
 | Paper: Resultados, Discusión, Conclusiones, autores, capturas | ❌ Pendiente | `docs/paper/Avance_IEEE_Investigacion_Agentes_2026 (2).md` |
 
@@ -54,23 +55,28 @@ propios aunque el prompt lo prohíbe (no afecta M1 porque las pruebas ocultas es
 
 ---
 
-## 3. Decisión pendiente del equipo (bloquea los paquetes B, C y D)
+## 3. Decisión del equipo: OPCIÓN 2 — endurecer los proyectos ✅
 
 | Opción | Qué implica |
 |---|---|
 | **1. Reportar así** | Sin trabajo extra. Se titula "Resultados preliminares" y el efecto techo va como limitación. Conclusión: "en tareas pequeñas, más agentes no mejora la calidad y multiplica el costo". |
-| **2. Endurecer proyectos** (recomendada) | Rehacer P1–P6 más grandes y difíciles (paquete A), volver a validar y correr. Paper mucho más sólido. |
+| **2. Endurecer proyectos** ✅ **ELEGIDA** | Rehacer P1–P6 más grandes y difíciles (paquete A), volver a validar y correr. Paper mucho más sólido. |
 | **3. Modelo más débil / menos presupuesto** | Solo cambiar `config.yaml`. Rápido pero difícil de justificar metodológicamente. |
 
-**Decisión tomada:** _(completar aquí cuando el equipo decida)_ → ________________
+**Decisión tomada (5 de diciembre de 2026): opción 2.** Se rehacen P1–P6 más grandes y difíciles (paquete A),
+se valida que M1 ya no salga 100 % en todo y que SonarQube detecte duplicación, y se repite la corrida (paquete C).
+Los resultados del piloto actual (`results/results.csv`) quedan como **piloto v1**: se archivan, no se usan como resultados finales,
+pero sí se reportan en el paper como el piloto que justificó endurecer los proyectos.
 
 ---
 
 ## 4. Paquetes de trabajo
 
+Nota: las capturas 2–6 conviene tomarlas **después** de que A esté fusionado (para que muestren los proyectos nuevos).
+
 Completar el responsable de cada uno. Cada paquete en **su propia rama** y con un Pull Request a `main`.
 
-### Paquete A — Endurecer proyectos P1–P6 (solo si se elige la opción 2)
+### Paquete A — Endurecer proyectos P1–P6 (PRIORIDAD: es el camino crítico)
 - **Responsable:** ________ · **Rama:** `paquete-a-proyectos`
 - **Leer:** `docs/01_CONTRATOS.md` §2, `docs/03_PROYECTOS.md`.
 - **Hacer:**
@@ -81,6 +87,8 @@ Completar el responsable de cada uno. Cada paquete en **su propia rama** y con u
     (comprobar que `duplicated_lines > 0` en `results/sonar_base.json` tras evaluar).
   - Actualizar `docs/03_PROYECTOS.md` con la nueva especificación.
 - **Listo cuando:** `python scripts/check_projects.py` → 6/6 ✅ y la base de P6 muestra duplicación en Sonar.
+- **Mini piloto de dificultad (barato, ~$0.02):** correr A1 con `--rep 0` en los 6 proyectos nuevos y evaluar.
+  Objetivo: que A1 **no** saque 100 % en todos (si sigue en 100 % en casi todos, endurecer más). Reportar el resultado en el PR.
 - **No tocar:** `agents/`, `eval/`, nombres de carpetas ni el contrato de proyecto.
 
 ### Paquete B — Ajustes de métricas
@@ -98,13 +106,14 @@ Completar el responsable de cada uno. Cada paquete en **su propia rama** y con u
 
 ### Paquete C — Corrida oficial (UNA sola persona)
 - **Responsable:** ________ (quien tenga Docker + SonarQube funcionando) · **Rama:** `paquete-c-corrida`
-- **Depende de:** decisión (sección 3) + paquetes A y B fusionados en `main`.
+- **Depende de:** paquetes A y B fusionados en `main`.
 - **Hacer:**
   1. `python scripts/check_projects.py` → 6/6.
   2. `docker compose up -d` y verificar `SONAR_TOKEN` en `.env`.
-  3. Si los proyectos cambiaron: mover `results/runs/`, `results/sonar_base.json` y `results/results.csv` a `results/runs_old/piloto_v1/`
-     (no borrar nada).
-  4. `python scripts/run_all.py --reps 3` (72 trayectorias, ~2–2.5 h con Sonar, ~$0.30). Si se corta: `--skip-existing`.
+  3. Archivar el piloto v1: mover `results/runs/`, `results/sonar_base.json`, `results/results.csv`, `results/tables/` y
+     `results/figures/` a `results/runs_old/piloto_v1/` (no borrar nada). **Obligatorio**: los proyectos cambiaron y
+     `sonar_base.json` cacheado correspondería a las bases viejas.
+  4. `python scripts/run_all.py --reps 3` (72 trayectorias, ~2.5–3 h con Sonar, ~$0.40 con proyectos más grandes). Si se corta: `--skip-existing`.
   5. `python -m eval.analyze` y commit de `results/results.csv`, `results/tables/`, `results/figures/`.
 - **Importante:** solo esta persona corre el experimento oficial (mismo entorno y misma key → datos comparables).
   Los demás **no** hacen commit de `results/results.csv`.
@@ -116,11 +125,14 @@ Completar el responsable de cada uno. Cada paquete en **su propia rama** y con u
   - Resumen: quitar "no se han realizado experimentos"; mencionar el piloto/corrida.
   - Metodología: insertar "Configuración experimental"; ajustar M3/M4 a "variación respecto de la base" (frase ya redactada);
     aclarar que el orden se aleatorizó globalmente con semilla fija; mencionar entornos aislados por trayectoria (copia + git).
-  - Resultados: Tablas II–IV y Fig. 1–2 desde `results/`. **Solo describir.** Si es solo reps = 1 → "Resultados preliminares".
+  - Metodología/Procedimiento: describir el **piloto v1** (24 trayectorias, efecto techo en M1 y M3/M4 = 0) como la calibración
+    que llevó a ampliar los proyectos (el paper ya prevé validar la dificultad en un piloto, §IV.A y Fase 2).
+  - Resultados: Tablas II–IV y Fig. 1–2 desde `results/` de la corrida oficial (paquete C). **Solo describir.**
   - Discusión: guía en `docs/06_PAPER.md` §3 (H1, H2, H3, efecto techo, agentes que tocan pruebas, sesgo del revisor del mismo modelo).
   - Conclusiones: 3–4 párrafos.
   - Tabla I: actualizar estado y fecha.
-- Puede empezar **ya** con los datos del piloto; se actualizan las cifras cuando termine el paquete C.
+- Puede empezar **ya**: Resumen, Metodología, Configuración y el párrafo del piloto v1. Resultados/Discusión/Conclusiones
+  con cifras se completan cuando termine el paquete C (se puede dejar la estructura lista con marcadores `[XX]`).
 
 ### Paquete E — Capturas y armado del .docx
 - **Responsable:** ________ · **Rama:** `paquete-e-capturas`
@@ -131,9 +143,9 @@ Completar el responsable de cada uno. Cada paquete en **su propia rama** y con u
 ### Orden y dependencias
 
 ```
-Decisión ──┬─► A (si opción 2) ──┐
-           └─► B ────────────────┴─► C (corrida oficial) ─► D (cifras finales) ─► E (docx)
-D (borrador con piloto) y E (capturas 1–6) pueden empezar YA.
+A (proyectos difíciles) ──┐
+B (métricas) ─────────────┴─► C (corrida oficial 72) ─► D (cifras finales) ─► E (docx)
+A, B, D (borrador) y E (capturas 1–6) pueden empezar YA, en paralelo.
 ```
 
 ---
