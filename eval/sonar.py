@@ -24,20 +24,33 @@ def _config() -> tuple[str, str]:
     return cfg["host"].rstrip("/"), os.environ.get(cfg["token_env"], "")
 
 
-def _wait_for_analysis(host: str, token: str, key: str, timeout_s: int = 180) -> None:
-    """Espera a que SonarQube termine de procesar el análisis del proyecto."""
+def _task_id(src: Path) -> str | None:
+    """Lee el ceTaskId que deja el scanner en .scannerwork/report-task.txt."""
+    report = src / ".scannerwork" / "report-task.txt"
+    if not report.exists():
+        return None
+    for line in report.read_text().splitlines():
+        if line.startswith("ceTaskId="):
+            return line.split("=", 1)[1].strip()
+    return None
+
+
+def _wait_for_task(host: str, token: str, task_id: str | None, timeout_s: int = 180) -> None:
+    """Espera a que SonarQube termine de procesar la tarea de análisis."""
+    if task_id is None:  # sin id: espera fija prudente
+        time.sleep(20)
+        return
     deadline = time.time() + timeout_s
     while time.time() < deadline:
-        r = requests.get(f"{host}/api/ce/component", params={"component": key},
-                         auth=(token, ""), timeout=30)
+        r = requests.get(f"{host}/api/ce/task", params={"id": task_id}, auth=(token, ""), timeout=30)
         r.raise_for_status()
-        data = r.json()
-        if not data.get("queue") and data.get("current"):
-            if data["current"].get("status") != "SUCCESS":
-                raise RuntimeError(f"análisis {key}: {data['current'].get('status')}")
+        status = r.json()["task"]["status"]
+        if status == "SUCCESS":
             return
+        if status in ("FAILED", "CANCELED"):
+            raise RuntimeError(f"tarea {task_id}: {status}")
         time.sleep(3)
-    raise TimeoutError(f"SonarQube no terminó de procesar {key}")
+    raise TimeoutError(f"SonarQube no terminó la tarea {task_id}")
 
 
 def analyze(key: str, code_dir: Path) -> dict:
@@ -55,7 +68,8 @@ def analyze(key: str, code_dir: Path) -> dict:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
         if proc.returncode != 0:
             raise RuntimeError(f"scanner falló: {(proc.stdout + proc.stderr)[-500:]}")
-    _wait_for_analysis(host, token, key)
+        task_id = _task_id(src)
+    _wait_for_task(host, token, task_id)
     r = requests.get(f"{host}/api/measures/component",
                      params={"component": key, "metricKeys": METRICS}, auth=(token, ""), timeout=30)
     r.raise_for_status()
