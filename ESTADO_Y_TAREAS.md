@@ -4,7 +4,7 @@
 > Si eres una IA: lee este archivo completo, luego `CLAUDE.md` y los `docs/` que pida tu paquete.
 > Trabaja **solo** en el paquete que te asignaron y respeta las reglas de la sección 5.
 
-Última actualización: 5 de diciembre de 2026.
+Última actualización: 6 de diciembre de 2026.
 
 ---
 
@@ -25,7 +25,8 @@ Detalle completo en `CLAUDE.md` y `docs/01…06`.
 | Análisis (tablas, Friedman, figuras) | ✅ Hecho | `eval/analyze.py` → `results/tables/`, `results/figures/` |
 | Corrida piloto `--reps 1` (24 trayectorias) | ✅ Hecho ($0.10, 40 min) | `results/results.csv` |
 | Tabla "Configuración experimental" para el paper | ✅ Redactada | `docs/paper/configuracion_experimental.md` |
-| Proyectos más grandes y difíciles (opción 2) | ❌ Pendiente — **siguiente paso** | Paquete A |
+| Proyectos más grandes y difíciles (opción 2, paquete A) | ✅ Hecho en rama `paquete-a-proyectos` (falta PR a `main`) | `projects/`, `docs/03_PROYECTOS.md` |
+| Mini piloto de dificultad (A1 en proyectos v2) | ✅ Hecho: **M1 sigue en 100 %** (ver §3.1) | — |
 | Corrida completa `--reps 3` (72 trayectorias) | ❌ Pendiente | — |
 | Paper: Resultados, Discusión, Conclusiones, autores, capturas | ❌ Pendiente | `docs/paper/Avance_IEEE_Investigacion_Agentes_2026 (2).md` |
 
@@ -68,6 +69,33 @@ se valida que M1 ya no salga 100 % en todo y que SonarQube detecte duplicación,
 Los resultados del piloto actual (`results/results.csv`) quedan como **piloto v1**: se archivan, no se usan como resultados finales,
 pero sí se reportan en el paper como el piloto que justificó endurecer los proyectos.
 
+### 3.1 Resultado del paquete A y NUEVA decisión pendiente (bloquea el paquete C)
+
+Proyectos v2: 137–187 líneas, 12 pruebas ocultas cada uno (la base pasa 1–4/12), `check_projects` 6/6 ✅.
+P6 tiene duplicación detectada por SonarQube (29.1 % en la base, 0 % en la referencia).
+
+Mini piloto, A1 con `--rep 0` en los 6 proyectos v2 (~$0.03):
+
+| | P1 | P2 | P3 | P4 | P5 | P6 |
+|---|---|---|---|---|---|---|
+| M1 | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % |
+| M2 | 2.1 | 9.0 | 2.3 | 6.3 | 4.6 | 2.0 |
+| Llamadas | 20 | 5 | 6 | 30 (agotó presupuesto) | 6 | 6 |
+
+- **M1 sigue en el techo**: el modelo (DeepSeek V4.1 Flash) cumple todo lo que especifica `TASK.md`. Endurecer las pruebas más allá
+  de lo especificado sería injusto (solo pueden evaluar lo que dice la tarea).
+- **M2 y M3 sí discriminan ahora** (M2 2.0–9.0; P6 permite medir el refactor en M3) → H2 y H3 tienen material real.
+
+**Opciones (decidir en equipo antes del paquete C):**
+
+| Opción | Qué implica |
+|---|---|
+| **2a. Seguir así** | Corrida oficial con proyectos v2 y DeepSeek. H1 se reporta como "sin diferencias por efecto techo"; H2/H3 se analizan. |
+| **2b. Agregar un modelo más débil** (recomendada) | Antes de decidir: probar 1–2 modelos ligeros con A1 en los proyectos v2 (< $0.02). Si M1 varía, la corrida oficial usa ese modelo (o ambos, como factor adicional). Justificación: modelos ligeros son los típicos en pilotos empresariales de bajo costo. |
+| **2c. Endurecer más** | Incierto: con este modelo podría seguir en 100 %. |
+
+**Decisión tomada:** _(completar)_ → ________________
+
 ---
 
 ## 4. Paquetes de trabajo
@@ -76,7 +104,7 @@ Nota: las capturas 2–6 conviene tomarlas **después** de que A esté fusionado
 
 Completar el responsable de cada uno. Cada paquete en **su propia rama** y con un Pull Request a `main`.
 
-### Paquete A — Endurecer proyectos P1–P6 (PRIORIDAD: es el camino crítico)
+### Paquete A — Endurecer proyectos P1–P6 ✅ HECHO (rama `paquete-a-proyectos`; falta revisar y fusionar el PR)
 - **Responsable:** ________ · **Rama:** `paquete-a-proyectos`
 - **Leer:** `docs/01_CONTRATOS.md` §2, `docs/03_PROYECTOS.md`.
 - **Hacer:**
@@ -106,7 +134,7 @@ Completar el responsable de cada uno. Cada paquete en **su propia rama** y con u
 
 ### Paquete C — Corrida oficial (UNA sola persona)
 - **Responsable:** ________ (quien tenga Docker + SonarQube funcionando) · **Rama:** `paquete-c-corrida`
-- **Depende de:** paquetes A y B fusionados en `main`.
+- **Depende de:** paquetes A y B fusionados en `main` **y** la decisión de §3.1 (qué modelo usar).
 - **Hacer:**
   1. `python scripts/check_projects.py` → 6/6.
   2. `docker compose up -d` y verificar `SONAR_TOKEN` en `.env`.
