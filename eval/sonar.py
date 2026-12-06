@@ -1,4 +1,5 @@
 """Helper de SonarQube (M3/M4). Tolerante a fallos: ante cualquier error devuelve NA."""
+import fcntl
 import json
 import os
 import shutil
@@ -78,12 +79,14 @@ def analyze(key: str, code_dir: Path) -> dict:
 
 def base_measures(project: str) -> dict:
     """Medidas de la versión base del proyecto (cacheadas en results/sonar_base.json)."""
-    cache = json.loads(BASE_CACHE.read_text()) if BASE_CACHE.exists() else {}
-    if project not in cache:
-        cache[project] = analyze(f"base_{project}", ROOT / "projects" / project)
-        BASE_CACHE.parent.mkdir(parents=True, exist_ok=True)
-        BASE_CACHE.write_text(json.dumps(cache, indent=2))
-    return cache[project]
+    BASE_CACHE.parent.mkdir(parents=True, exist_ok=True)
+    with (BASE_CACHE.parent / ".sonar_base.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # un solo proceso analiza cada base
+        cache = json.loads(BASE_CACHE.read_text()) if BASE_CACHE.exists() else {}
+        if project not in cache:
+            cache[project] = analyze(f"base_{project}", ROOT / "projects" / project)
+            BASE_CACHE.write_text(json.dumps(cache, indent=2))
+        return cache[project]
 
 
 def deltas(run_id: str, project: str, final_dir: Path) -> dict:
@@ -96,7 +99,10 @@ def deltas(run_id: str, project: str, final_dir: Path) -> dict:
                                       - base.get("duplicated_lines_density", 0), 2),
             "m3_dup_lines_delta": int(final.get("duplicated_lines", 0) - base.get("duplicated_lines", 0)),
             "m4_debt_min_delta": round(final.get("sqale_index", 0) - base.get("sqale_index", 0), 1),
+            "m3_dup_pct_final": round(final.get("duplicated_lines_density", 0), 2),
+            "m4_debt_min_final": round(final.get("sqale_index", 0), 1),
         }
     except Exception as exc:
         print(f"    [sonar] AVISO: {type(exc).__name__}: {str(exc)[:200]} → M3/M4 = NA")
-        return {"m3_dup_pct_delta": NA, "m3_dup_lines_delta": NA, "m4_debt_min_delta": NA}
+        return {"m3_dup_pct_delta": NA, "m3_dup_lines_delta": NA, "m4_debt_min_delta": NA,
+                "m3_dup_pct_final": NA, "m4_debt_min_final": NA}

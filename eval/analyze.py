@@ -20,6 +20,7 @@ FIGURES = RESULTS / "figures"
 PRODUCT_METRICS = {
     "m1_pass_pct": "M1 (% pruebas ocultas)",
     "m2_cc_mean": "M2 (CC media)",
+    "m2_cc_delta_total": "M2 Δ (CC total vs base)",
     "m3_dup_pct_delta": "M3 (Δ % duplicación)",
     "m4_debt_min_delta": "M4 (Δ deuda, min)",
 }

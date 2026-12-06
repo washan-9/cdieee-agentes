@@ -63,8 +63,11 @@ def prompts_hash() -> str:
     return hashlib.sha256(Path(prompts.__file__).read_bytes()).hexdigest()[:12]
 
 
-def run_trajectory(arch: str, project: str, rep: int, seed: int | None = None) -> dict:
+def run_trajectory(arch: str, project: str, rep: int, seed: int | None = None,
+                   model: str | None = None) -> dict:
     cfg = load_config()
+    if model:
+        cfg["llm"]["model"] = model
     run_id = f"{arch}_{project}_r{rep}"
     workdir = ROOT / "workdirs" / run_id
     run_dir = ROOT / "results" / "runs" / run_id
@@ -78,7 +81,7 @@ def run_trajectory(arch: str, project: str, rep: int, seed: int | None = None) -
 
     started = datetime.now(timezone.utc)
     t0 = time.monotonic()
-    status, error, review = "ok", None, None
+    status, error, review, stop_reason = "ok", None, None, ""
     try:
         llm = LLM(cfg["llm"], seed=seed)
         ctx = Context(llm=llm, sandbox=Sandbox(workdir), budget=Budget(total_budget), logger=logger,
@@ -86,6 +89,7 @@ def run_trajectory(arch: str, project: str, rep: int, seed: int | None = None) -
                       total_budget=total_budget, deadline=t0 + cfg["budget"]["run_timeout_s"])
         outcome = ARCHITECTURES[arch](ctx)
         review = outcome.review
+        stop_reason = outcome.stop_reason
         if not outcome.finished:
             status = "budget_exhausted"
     except RunTimeout:
@@ -106,7 +110,7 @@ def run_trajectory(arch: str, project: str, rep: int, seed: int | None = None) -
         "model": cfg["llm"]["model"], "base_url": cfg["llm"]["base_url"],
         "temperature": cfg["llm"].get("temperature", 0), "seed": seed,
         "prompts_hash": prompts_hash(),
-        "status": status, "error": error,
+        "status": status, "error": error, "stop_reason": stop_reason,
         "duration_s": round(duration, 2),
         "llm_calls": s.llm_calls, "input_tokens": s.input_tokens, "output_tokens": s.output_tokens,
         "calls_by_role": s.calls_by_role,
@@ -127,10 +131,11 @@ def main() -> int:
     parser.add_argument("--project", required=True)
     parser.add_argument("--rep", type=int, required=True)
     parser.add_argument("--seed", type=int, default=None)
+    parser.add_argument("--model", default=None, help="sobrescribe llm.model de config.yaml")
     args = parser.parse_args()
     if not (ROOT / "projects" / args.project).is_dir():
         parser.error(f"no existe el proyecto {args.project}")
-    summary = run_trajectory(args.arch, args.project, args.rep, args.seed)
+    summary = run_trajectory(args.arch, args.project, args.rep, args.seed, args.model)
     return 0 if summary["status"] != "error" else 1
 
 

@@ -4,6 +4,7 @@ Uso: python -m eval.evaluate results/runs/A1_P1_catalogo_r1 [--no-sonar]
 """
 import argparse
 import csv
+import fcntl
 import json
 import re
 import shutil
@@ -21,8 +22,9 @@ NA = "NA"
 COLUMNS = [
     "run_id", "arch", "project", "rep", "status",
     "m1_pass_pct", "hidden_passed", "hidden_total",
-    "m2_cc_mean", "m2_n_funcs",
+    "m2_cc_mean", "m2_n_funcs", "m2_cc_delta_total",
     "m3_dup_pct_delta", "m3_dup_lines_delta", "m4_debt_min_delta",
+    "m3_dup_pct_final", "m4_debt_min_final",
     "lines_added", "lines_removed",
     "duration_s", "llm_calls", "input_tokens", "output_tokens",
 ]
@@ -132,6 +134,32 @@ def metric_m2(final_dir: Path, patch: str) -> tuple[float | str, int]:
     return round(sum(complexities) / len(complexities), 3), len(complexities)
 
 
+def _total_cc(path: Path) -> int | None:
+    """Suma de la complejidad ciclomática de todas las funciones/métodos de un archivo."""
+    if not path.exists():
+        return 0
+    try:
+        blocks = cc_visit(path.read_text(encoding="utf-8"))
+    except SyntaxError:
+        return None
+    return sum(b.complexity for b in blocks if not hasattr(b, "methods"))
+
+
+def metric_m2_delta(final_dir: Path, project: str, patch: str) -> int | str:
+    """Variación frente a la base: CC total (final − base) de los archivos fuente modificados."""
+    files = changed_lines(patch)
+    if not files:
+        return 0
+    delta = 0
+    for path in files:
+        final_cc = _total_cc(final_dir / path)
+        base_cc = _total_cc(ROOT / "projects" / project / path)
+        if final_cc is None or base_cc is None:
+            return NA
+        delta += final_cc - base_cc
+    return delta
+
+
 # --- Diff stats ----------------------------------------------------------------
 
 def diff_stats(patch: str) -> tuple[int, int]:
@@ -143,7 +171,14 @@ def diff_stats(patch: str) -> tuple[int, int]:
 # --- CSV -----------------------------------------------------------------------
 
 def upsert_row(row: dict) -> None:
-    """Agrega la fila o reemplaza la existente con el mismo run_id."""
+    """Agrega la fila o reemplaza la existente con el mismo run_id (seguro entre procesos)."""
+    RESULTS_CSV.parent.mkdir(parents=True, exist_ok=True)
+    with (RESULTS_CSV.parent / ".results.lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        _upsert_unlocked(row)
+
+
+def _upsert_unlocked(row: dict) -> None:
     rows = []
     if RESULTS_CSV.exists():
         with RESULTS_CSV.open(newline="", encoding="utf-8") as f:
@@ -166,9 +201,11 @@ def evaluate(run_dir: Path, use_sonar: bool = True) -> dict:
     print(f"--- evaluando {run['run_id']} ---")
     m1, passed, total = metric_m1(final_dir, project)
     m2, n_funcs = metric_m2(final_dir, patch)
+    m2_delta = metric_m2_delta(final_dir, project, patch)
     added, removed = diff_stats(patch)
 
-    sonar = {"m3_dup_pct_delta": NA, "m3_dup_lines_delta": NA, "m4_debt_min_delta": NA}
+    sonar = {"m3_dup_pct_delta": NA, "m3_dup_lines_delta": NA, "m4_debt_min_delta": NA,
+             "m3_dup_pct_final": NA, "m4_debt_min_final": NA}
     if use_sonar:
         from eval import sonar as sonar_mod
         sonar = sonar_mod.deltas(run["run_id"], project, final_dir)
@@ -177,14 +214,14 @@ def evaluate(run_dir: Path, use_sonar: bool = True) -> dict:
         "run_id": run["run_id"], "arch": run["arch"], "project": project, "rep": run["rep"],
         "status": run["status"],
         "m1_pass_pct": m1, "hidden_passed": passed, "hidden_total": total,
-        "m2_cc_mean": m2, "m2_n_funcs": n_funcs,
+        "m2_cc_mean": m2, "m2_n_funcs": n_funcs, "m2_cc_delta_total": m2_delta,
         **sonar,
         "lines_added": added, "lines_removed": removed,
         "duration_s": run["duration_s"], "llm_calls": run["llm_calls"],
         "input_tokens": run["input_tokens"], "output_tokens": run["output_tokens"],
     }
     upsert_row(row)
-    print(f"    M1={m1}% ({passed}/{total}) | M2={m2} (n={n_funcs}) | "
+    print(f"    M1={m1}% ({passed}/{total}) | M2={m2} (n={n_funcs}, Δtotal={m2_delta}) | "
           f"M3={row['m3_dup_pct_delta']} | M4={row['m4_debt_min_delta']} | +{added}/-{removed}")
     return row
 
