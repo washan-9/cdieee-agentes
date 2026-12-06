@@ -10,3 +10,4 @@ scipy
 matplotlib
 requests
 tabulate
+pytest-cov
