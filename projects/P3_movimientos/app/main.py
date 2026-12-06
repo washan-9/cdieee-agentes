@@ -1,7 +1,7 @@
 """P3 — Movimientos de inventario.
 
-Registra entradas (IN) y salidas (OUT) de productos y mantiene el saldo de cada uno.
-Almacenamiento en memoria.
+Registra entradas (IN) y salidas (OUT) de productos, permite revertir movimientos
+y mantiene el saldo y el kárdex de cada producto. Almacenamiento en memoria.
 """
 from typing import Literal
 
@@ -10,19 +10,26 @@ from pydantic import BaseModel
 
 app = FastAPI(title="P3 - Movimientos de inventario")
 
+MovementType = Literal["IN", "OUT"]
+
 
 class MovementIn(BaseModel):
     """Movimiento que envía el cliente."""
 
     product_id: int
-    type: Literal["IN", "OUT"]
+    type: MovementType
     quantity: int
+    reference: str | None = None
 
 
 class Movement(MovementIn):
-    """Movimiento registrado, con su identificador."""
+    """Movimiento registrado.
+
+    `reverts` indica el id del movimiento que este revierte (si es una reversión).
+    """
 
     id: int
+    reverts: int | None = None
 
 
 class Balance(BaseModel):
@@ -32,7 +39,16 @@ class Balance(BaseModel):
     balance: int
 
 
-_movements: list[Movement] = []
+class KardexLine(BaseModel):
+    """Línea del kárdex: movimiento y saldo resultante."""
+
+    movement_id: int
+    type: MovementType
+    quantity: int
+    balance_after: int
+
+
+_movements: dict[int, Movement] = {}
 _balances: dict[int, int] = {}
 _next_id = 1
 
@@ -45,27 +61,59 @@ def reset_state() -> None:
     _next_id = 1
 
 
-def _signed_quantity(movement: MovementIn) -> int:
+def _signed(movement_type: str, quantity: int) -> int:
     """Cantidad con signo según el tipo de movimiento."""
-    return movement.quantity if movement.type == "IN" else -movement.quantity
+    return quantity if movement_type == "IN" else -quantity
+
+
+def _record(data: MovementIn, reverts: int | None = None) -> Movement:
+    """Registra un movimiento y actualiza el saldo del producto."""
+    global _next_id
+    movement = Movement(id=_next_id, reverts=reverts, **data.model_dump())
+    _next_id += 1
+    _movements[movement.id] = movement
+    current = _balances.get(data.product_id, 0)
+    _balances[data.product_id] = current + _signed(data.type, data.quantity)
+    return movement
+
+
+def _movement_or_404(movement_id: int) -> Movement:
+    """Devuelve el movimiento o lanza 404 si no existe."""
+    movement = _movements.get(movement_id)
+    if movement is None:
+        raise HTTPException(status_code=404, detail="movement_not_found")
+    return movement
 
 
 @app.post("/movements", status_code=201, response_model=Movement)
 def create_movement(data: MovementIn) -> Movement:
-    """Registra un movimiento y actualiza el saldo del producto."""
-    global _next_id
-    movement = Movement(id=_next_id, **data.model_dump())
-    _next_id += 1
-    _movements.append(movement)
-    current = _balances.get(data.product_id, 0)
-    _balances[data.product_id] = current + _signed_quantity(data)
-    return movement
+    """Registra un movimiento de entrada o salida."""
+    return _record(data)
 
 
 @app.get("/movements", response_model=list[Movement])
-def list_movements() -> list[Movement]:
-    """Lista todos los movimientos en orden de registro."""
-    return list(_movements)
+def list_movements(product_id: int | None = None, type: MovementType | None = None) -> list[Movement]:
+    """Lista los movimientos en orden de registro, con filtros opcionales."""
+    return [
+        m for m in _movements.values()
+        if (product_id is None or m.product_id == product_id) and (type is None or m.type == type)
+    ]
+
+
+@app.get("/movements/{movement_id}", response_model=Movement)
+def get_movement(movement_id: int) -> Movement:
+    """Obtiene un movimiento por id."""
+    return _movement_or_404(movement_id)
+
+
+@app.post("/movements/{movement_id}/revert", status_code=201, response_model=Movement)
+def revert_movement(movement_id: int) -> Movement:
+    """Crea el movimiento opuesto al indicado (misma cantidad, tipo contrario)."""
+    original = _movement_or_404(movement_id)
+    opposite: MovementType = "OUT" if original.type == "IN" else "IN"
+    data = MovementIn(product_id=original.product_id, type=opposite,
+                      quantity=original.quantity, reference=f"revert:{original.id}")
+    return _record(data, reverts=original.id)
 
 
 @app.get("/balance/{product_id}", response_model=Balance)
@@ -74,3 +122,24 @@ def get_balance(product_id: int) -> Balance:
     if product_id not in _balances:
         raise HTTPException(status_code=404, detail="product_not_found")
     return Balance(product_id=product_id, balance=_balances[product_id])
+
+
+@app.get("/balances", response_model=list[Balance])
+def list_balances() -> list[Balance]:
+    """Saldos de todos los productos con movimientos, ordenados por producto."""
+    return [Balance(product_id=pid, balance=_balances[pid]) for pid in sorted(_balances)]
+
+
+@app.get("/products/{product_id}/kardex", response_model=list[KardexLine])
+def get_kardex(product_id: int) -> list[KardexLine]:
+    """Kárdex del producto: cada movimiento con el saldo resultante."""
+    lines = []
+    running = 0
+    for m in _movements.values():
+        if m.product_id != product_id:
+            continue
+        running += _signed(m.type, m.quantity)
+        lines.append(KardexLine(movement_id=m.id, type=m.type, quantity=m.quantity, balance_after=running))
+    if not lines:
+        raise HTTPException(status_code=404, detail="product_not_found")
+    return lines
