@@ -11,3 +11,5 @@ matplotlib
 requests
 tabulate
 pytest-cov
+python-docx
+pillow

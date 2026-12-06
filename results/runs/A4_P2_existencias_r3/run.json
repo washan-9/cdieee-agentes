@@ -1,0 +1,35 @@
+{
+  "run_id": "A4_P2_existencias_r3",
+  "arch": "A4",
+  "project": "P2_existencias",
+  "rep": 3,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "budget_exhausted",
+  "error": null,
+  "stop_reason": "budget",
+  "duration_s": 98.56,
+  "llm_calls": 30,
+  "input_tokens": 190897,
+  "output_tokens": 20902,
+  "calls_by_role": {
+    "implementer": 15,
+    "reviewer": 5,
+    "corrector": 10
+  },
+  "review": {
+    "approved": false,
+    "issues": [
+      "Eliminar los archivos temporales que se agregan en el diff: `_check.py` (raíz) y `tests/test_tmp_check.py`. Ambos contienen solo el comentario \"# Archivo temporal eliminado\" y no aportan nada; no deben mergearse artefactos de trabajo.",
+      "Falta cobertura del criterio de orden en caso de empate: ningún test verifica que con `total` igual se ordene por `product_id` ascendente. Añadir un caso en `tests/test_low_stock.py` (p. ej. dos productos con total 0 en el mismo almacén y comprobar el orden de salida).",
+      "Falta cobertura de la precedencia de `warehouse` sobre `include_inactive` (criterio 2: con `warehouse` se considera solo ese almacén, ignorando el flag). Añadir un test con `warehouse=viejo&include_inactive=true` que confirme que solo se suma ese almacén.",
+      "Duplicación menor: el bucle de agregación de `low_stock` repite la lógica de `stock_totals`. Conviene extraer un helper (p. ej. `_totals(considered: set[str] | None)`) y reutilizarlo en ambos endpoints para evitar divergencias futuras."
+    ]
+  },
+  "budget_total": 30,
+  "started_at": "2026-12-06T05:38:01.170916+00:00",
+  "finished_at": "2026-12-06T05:39:39.769351+00:00"
+}

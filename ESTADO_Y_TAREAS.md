@@ -56,10 +56,10 @@ Detalle completo en `CLAUDE.md` y `docs/01…06`.
 | # | Tarea | Responsable | Detalle |
 |---|---|---|---|
 | 1 | **Revisar y fusionar el PR** de esta rama a `main` | ________ | Contiene paquetes A, B, C y D. |
-| 2 | **Revisar el paper** `docs/paper/Paper_IEEE_v2_borrador.md` | ________ | Leer Resultados/Discusión; borrar marcas [NUEVO]/[SÍLABO]; verificar DOI de refs [13]–[18]. |
-| 3 | **Autores y correos** | ________ | Encabezado del paper. |
-| 4 | **Capturas** (`docs/06_PAPER.md` §6) → `docs/capturas/` | ________ | Requiere `.venv`; la 7 requiere Docker + SonarQube (los proyectos `A*_P*_r*` ya están en el Sonar de quien corrió el experimento). |
-| 5 | **Armar el .docx** (texto + Tablas I–VII + Fig. 1–4 de `results/figures/`) | ________ | Formato IEEE: título de tabla arriba en MAYÚSCULAS, pie de figura abajo. |
+| 2 | **Revisar el paper final** `docs/paper/Paper_IEEE_final.docx` (fuente: `Paper_IEEE_final.md`) | ________ | Ya incluye sílabo (07_COBERTURA_SILABO), 8 tablas, 6 figuras y apéndice con 6 capturas reales. Verificar DOI/páginas de refs [13]–[21]. Si se edita el .md: `python scripts/build_docx.py`. |
+| 3 | **Autores y correos** | ________ | Encabezado del paper (placeholders). |
+| 4 | **Captura del dashboard de SonarQube** (única que falta) | ________ | Navegador en `localhost:9000` (requiere login). Las demás se regeneran con `python scripts/render_capturas.py`. |
+| 5 | **Pulido final en Word** | ________ | Ajustar saltos de tabla/figura si hace falta; el borrador anterior es `Paper_IEEE_v2_borrador.md`. |
 
 Opcional (trabajo futuro, no necesario para entregar): más modelos como factor, revisor con más presupuesto o de otro modelo, repos reales.
 
