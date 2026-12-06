@@ -15,3 +15,4 @@ results/*
 !results/results.csv
 !results/tables/
 !results/figures/
+*:Zone.Identifier

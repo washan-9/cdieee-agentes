@@ -1,5 +1,7 @@
 # CLAUDE.md — Repo `ieee-agentes`
 
+> **Antes de trabajar, lee `ESTADO_Y_TAREAS.md`**: estado actual, decisión pendiente y paquete de trabajo de cada integrante.
+
 ## Qué es este repo
 
 Implementación del experimento del paper IEEE (UNMSM, Calidad de Software):
