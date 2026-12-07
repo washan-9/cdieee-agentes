@@ -1,0 +1,80 @@
+diff --git a/app/main.py b/app/main.py
+index 0702c7e..e06f0a7 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -1,16 +1,16 @@
+ """P4 — Reservas de stock.
+ 
+ Gestiona el stock de cada producto (disponible, reservado y consumido) y las reservas de
+-clientes: crear, consultar y confirmar. Almacenamiento en memoria.
++clientes: crear, consultar, confirmar y cancelar. Almacenamiento en memoria.
+ """
+ from typing import Literal
+ 
+-from fastapi import FastAPI, HTTPException
++from fastapi import FastAPI, HTTPException, Query
+ from pydantic import BaseModel, Field
+ 
+ app = FastAPI(title="P4 - Reservas de stock")
+ 
+-Status = Literal["active", "confirmed"]
++Status = Literal["active", "confirmed", "cancelled"]
+ 
+ 
+ class AvailableIn(BaseModel):
+@@ -109,12 +109,17 @@ def create_reservation(data: ReservationIn) -> Reservation:
+ 
+ 
+ @app.get("/reservations", response_model=list[Reservation])
+-def list_reservations(customer: str | None = None, product_id: int | None = None) -> list[Reservation]:
++def list_reservations(
++    customer: str | None = None,
++    product_id: int | None = None,
++    status: Status | None = None,
++) -> list[Reservation]:
+     """Lista las reservas en orden de creación, con filtros opcionales."""
+     return [
+         r for r in _reservations.values()
+         if (customer is None or r.customer == customer)
+         and (product_id is None or r.product_id == product_id)
++        and (status is None or r.status == status)
+     ]
+ 
+ 
+@@ -128,6 +133,8 @@ def get_reservation(reservation_id: int) -> Reservation:
+ def confirm_reservation(reservation_id: int) -> Reservation:
+     """Confirma la entrega: mueve la cantidad de reservado a consumido."""
+     reservation = _reservation_or_404(reservation_id)
++    if reservation.status == "cancelled":
++        raise HTTPException(status_code=409, detail="reservation_cancelled")
+     if reservation.status == "confirmed":
+         raise HTTPException(status_code=409, detail="already_confirmed")
+     stock = _stock_or_404(reservation.product_id)
+@@ -135,3 +142,27 @@ def confirm_reservation(reservation_id: int) -> Reservation:
+     stock.consumed += reservation.quantity
+     reservation.status = "confirmed"
+     return reservation
++
++
++@app.delete("/reservations/{reservation_id}", response_model=Reservation)
++def cancel_reservation(
++    reservation_id: int,
++    quantity: int | None = Query(default=None, ge=1),
++) -> Reservation:
++    """Cancela una reserva activa, total o parcialmente, devolviendo stock a disponible."""
++    reservation = _reservation_or_404(reservation_id)
++    if reservation.status == "cancelled":
++        raise HTTPException(status_code=409, detail="already_cancelled")
++    if reservation.status == "confirmed":
++        raise HTTPException(status_code=409, detail="already_confirmed")
++    if quantity is not None and quantity > reservation.quantity:
++        raise HTTPException(status_code=422, detail="invalid_quantity")
++    stock = _stock_or_404(reservation.product_id)
++    released = reservation.quantity if quantity is None else quantity
++    stock.available += released
++    stock.reserved -= released
++    if released == reservation.quantity:
++        reservation.status = "cancelled"
++    else:
++        reservation.quantity -= released
++    return reservation

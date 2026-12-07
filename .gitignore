@@ -10,9 +10,14 @@ __pycache__/
 # Copias de trabajo de los agentes
 workdirs/
 
-# Resultados crudos (se versionan solo results.csv, tablas y figuras)
+# Resultados: se versionan results.csv, tablas, figuras y la evidencia cruda
+# de cada trayectoria (runs/ y logs/). Las demos (--rep 0) no se versionan.
 results/*
 !results/results.csv
 !results/tables/
 !results/figures/
+!results/runs/
+!results/logs/
+results/runs/*_r0/
+results/logs/*_r0.log
 *:Zone.Identifier

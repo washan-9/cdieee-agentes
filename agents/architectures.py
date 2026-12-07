@@ -24,6 +24,7 @@ class Context:
 class ArchOutcome:
     finished: bool               # el último rol que escribe código llamó a finish
     review: dict | None = None   # veredicto del revisor (A3/A4)
+    stop_reason: str = ""        # por qué terminó el último rol que escribe código
 
 
 def _cap(ctx: Context, fraction: float) -> int:
@@ -58,7 +59,7 @@ def a1(ctx: Context) -> ArchOutcome:
     """Agente único directo."""
     result = _loop(ctx, "implementer", prompts.IMPLEMENTER_SYSTEM, _implementer_start(ctx),
                    WRITER_TOOLS, ctx.total_budget)
-    return ArchOutcome(result.finished)
+    return ArchOutcome(result.finished, stop_reason=result.stop_reason)
 
 
 def a2(ctx: Context) -> ArchOutcome:
@@ -67,11 +68,11 @@ def a2(ctx: Context) -> ArchOutcome:
     result = _loop(ctx, "implementer", prompts.IMPLEMENTER_SYSTEM, messages, WRITER_TOOLS,
                    _cap(ctx, 0.65))
     if ctx.budget.remaining == 0:
-        return ArchOutcome(result.finished)
+        return ArchOutcome(result.finished, stop_reason=result.stop_reason)
     messages.append({"role": "user", "content": prompts.SELF_REVIEW.format(diff=_diff(ctx))})
     result = _loop(ctx, "implementer", prompts.IMPLEMENTER_SYSTEM, messages, WRITER_TOOLS,
                    ctx.budget.remaining)
-    return ArchOutcome(result.finished)
+    return ArchOutcome(result.finished, stop_reason=result.stop_reason)
 
 
 def a3(ctx: Context) -> ArchOutcome:
@@ -80,17 +81,17 @@ def a3(ctx: Context) -> ArchOutcome:
     result = _loop(ctx, "implementer", prompts.IMPLEMENTER_SYSTEM, messages, WRITER_TOOLS,
                    _cap(ctx, 0.6))
     if ctx.budget.remaining == 0:
-        return ArchOutcome(result.finished)
+        return ArchOutcome(result.finished, stop_reason=result.stop_reason)
     review = _review(ctx)
     if review is not None and review["approved"]:
-        return ArchOutcome(True, review)  # aprobado por el revisor = trayectoria completa
+        return ArchOutcome(True, review, "approved")  # aprobado por el revisor = trayectoria completa
     if review is None or ctx.budget.remaining == 0:
-        return ArchOutcome(result.finished, review)
+        return ArchOutcome(result.finished, review, result.stop_reason)
     feedback = prompts.FEEDBACK_TO_IMPLEMENTER.format(issues=prompts.format_issues(review["issues"]))
     messages.append({"role": "user", "content": feedback})
     result = _loop(ctx, "implementer", prompts.IMPLEMENTER_SYSTEM, messages, WRITER_TOOLS,
                    ctx.budget.remaining)
-    return ArchOutcome(result.finished, review)
+    return ArchOutcome(result.finished, review, result.stop_reason)
 
 
 def a4(ctx: Context) -> ArchOutcome:
@@ -98,17 +99,17 @@ def a4(ctx: Context) -> ArchOutcome:
     result = _loop(ctx, "implementer", prompts.IMPLEMENTER_SYSTEM, _implementer_start(ctx),
                    WRITER_TOOLS, _cap(ctx, 0.5))
     if ctx.budget.remaining == 0:
-        return ArchOutcome(result.finished)
+        return ArchOutcome(result.finished, stop_reason=result.stop_reason)
     review = _review(ctx)
     if review is not None and review["approved"]:
-        return ArchOutcome(True, review)  # aprobado por el revisor = trayectoria completa
+        return ArchOutcome(True, review, "approved")  # aprobado por el revisor = trayectoria completa
     if review is None or ctx.budget.remaining == 0:
-        return ArchOutcome(result.finished, review)
+        return ArchOutcome(result.finished, review, result.stop_reason)
     content = prompts.CORRECTOR_START.format(task=ctx.task, diff=_diff(ctx),
                                              issues=prompts.format_issues(review["issues"]))
     result = _loop(ctx, "corrector", prompts.CORRECTOR_SYSTEM, [{"role": "user", "content": content}],
                    WRITER_TOOLS, ctx.budget.remaining)
-    return ArchOutcome(result.finished, review)
+    return ArchOutcome(result.finished, review, result.stop_reason)
 
 
 ARCHITECTURES = {"A1": a1, "A2": a2, "A3": a3, "A4": a4}

@@ -22,8 +22,10 @@ Ajustar `base_url` y `model` en `config.yaml` según el proveedor del LLM.
 python scripts/check_projects.py                                  # valida P1–P6
 python -m agents.run --arch A1 --project P1_catalogo --rep 1      # una trayectoria
 python -m eval.evaluate results/runs/A1_P1_catalogo_r1 --no-sonar # evalúa una trayectoria
-python scripts/run_all.py --reps 1 --no-sonar                     # corrida completa
+python scripts/run_all.py --reps 3 --workers 3                    # corrida completa (paralela)
+python scripts/sonar_quality_gates.py                             # quality gate por trayectoria
 python -m eval.analyze                                            # tablas y figuras
+python -m agents.run --arch A1 --project P1_catalogo --rep 0 --model <id>   # probar otro modelo
 ```
 
 ## SonarQube (opcional)

@@ -63,6 +63,7 @@ class AgentResult:
     finished: bool
     review: dict | None
     calls: int
+    stop_reason: str = "finish"  # finish | phase_cap | budget | no_tool_calls
 
 
 def _summarize_args(name: str, args: dict) -> str:
@@ -113,7 +114,7 @@ def run_agent_loop(llm: LLM, role: str, system_prompt: str, messages: list, tool
         if not tool_calls:
             no_tool_streak += 1
             if no_tool_streak >= 2:
-                break
+                return AgentResult(messages, False, None, calls, "no_tool_calls")
             messages.append({"role": "user", "content": reminder})
             continue
         no_tool_streak = 0
@@ -134,6 +135,6 @@ def run_agent_loop(llm: LLM, role: str, system_prompt: str, messages: list, tool
             # Toda tool_call necesita su respuesta, aunque ya se haya llamado a finish.
             messages.append({"role": "tool", "tool_call_id": tc["id"], "content": result})
         if done:
-            return AgentResult(messages, True, review, calls)
+            return AgentResult(messages, True, review, calls, "finish")
 
-    return AgentResult(messages, False, None, calls)
+    return AgentResult(messages, False, None, calls, "budget" if budget.remaining <= 0 else "phase_cap")

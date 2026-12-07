@@ -115,9 +115,12 @@ Agrega (o reemplaza si ya existe ese `run_id`) una fila en `results/results.csv`
 | hidden_passed, hidden_total | int | |
 | m2_cc_mean | float / NA | CC media de funciones añadidas o modificadas |
 | m2_n_funcs | int | nº de funciones consideradas |
+| m2_cc_delta_total | int / NA | CC total de los archivos fuente modificados: final − base |
 | m3_dup_pct_delta | float / NA | dup% final − dup% base |
 | m3_dup_lines_delta | int / NA | |
 | m4_debt_min_delta | float / NA | sqale_index final − base (min) |
+| m3_dup_pct_final | float / NA | dup% del código final (valor absoluto) |
+| m4_debt_min_final | float / NA | sqale_index del código final en min (valor absoluto) |
 | lines_added, lines_removed | int | del diff |
 | duration_s, llm_calls, input_tokens, output_tokens | num | de run.json |
 

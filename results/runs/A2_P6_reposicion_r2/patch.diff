@@ -1,0 +1,269 @@
+diff --git a/app/main.py b/app/main.py
+index 182b4cb..1bba0d6 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -6,7 +6,7 @@ por proveedor) y genera el reporte de pedidos sugeridos. Almacenamiento en memor
+ import math
+ 
+ from fastapi import FastAPI, HTTPException
+-from pydantic import BaseModel
++from pydantic import BaseModel, Field
+ 
+ app = FastAPI(title="P6 - Alertas de reposición")
+ 
+@@ -15,11 +15,11 @@ class ParamsIn(BaseModel):
+     """Parámetros de inventario de un producto."""
+ 
+     supplier: str
+-    avg_daily_demand: float
+-    lead_time_days: float
+-    safety_stock: int
+-    on_hand: int
+-    review_period_days: float = 7
++    avg_daily_demand: float = Field(ge=0, allow_inf_nan=False)
++    lead_time_days: float = Field(ge=0, allow_inf_nan=False)
++    safety_stock: int = Field(ge=0)
++    on_hand: int = Field(ge=0)
++    review_period_days: float = Field(default=7, ge=0, allow_inf_nan=False)
+     active: bool = True
+ 
+ 
+@@ -32,7 +32,7 @@ class Params(ParamsIn):
+ class OnHandIn(BaseModel):
+     """Nueva existencia física de un producto."""
+ 
+-    on_hand: int
++    on_hand: int = Field(ge=0)
+ 
+ 
+ class Status(BaseModel):
+@@ -70,6 +70,35 @@ def _params_or_404(product_id: int) -> Params:
+     return p
+ 
+ 
++def _reorder_point(p: Params) -> int:
++    """Único cálculo del punto de reorden: ceil(demanda diaria × lead time) + stock de seguridad."""
++    return math.ceil(float(p.avg_daily_demand) * float(p.lead_time_days)) + int(p.safety_stock)
++
++
++def _needs_reorder(p: Params) -> bool:
++    """Indica si el producto debe reponerse (existencia menor o igual al punto de reorden)."""
++    return int(p.on_hand) <= _reorder_point(p)
++
++
++def _review_demand(p: Params) -> int:
++    """Demanda estimada durante el período de revisión."""
++    return math.ceil(float(p.avg_daily_demand) * float(p.review_period_days))
++
++
++def _products_to_reorder(supplier: str | None = None) -> list[Params]:
++    """Productos activos que deben reponerse, opcionalmente filtrados por proveedor, ordenados por id."""
++    result = []
++    for pid in sorted(_params):
++        p = _params[pid]
++        if not p.active:
++            continue
++        if supplier is not None and str(p.supplier).strip() != supplier:
++            continue
++        if _needs_reorder(p):
++            result.append(p)
++    return result
++
++
+ @app.put("/products/{product_id}/params", response_model=Params)
+ def set_params(product_id: int, data: ParamsIn) -> Params:
+     """Registra o reemplaza los parámetros de inventario de un producto."""
+@@ -90,98 +119,41 @@ def update_on_hand(product_id: int, data: OnHandIn) -> Params:
+ def get_status(product_id: int) -> Status:
+     """Devuelve el punto de reorden y si el producto debe reponerse."""
+     p = _params_or_404(product_id)
+-    demand_per_day = float(p.avg_daily_demand)
+-    lead_time = float(p.lead_time_days)
+-    demand_during_lead = demand_per_day * lead_time
+-    review_days = float(p.review_period_days)
+-    review_demand = math.ceil(demand_per_day * review_days)
+-    safety = int(p.safety_stock)
+-    available = int(p.on_hand)
+-    supplier_name = str(p.supplier).strip()
+-    is_active = bool(p.active)
+-    product_ref = int(p.id)
+-    coverage_days = available / demand_per_day if demand_per_day > 0 else math.inf
+-    stock_after_lead = available - math.ceil(demand_during_lead)
+-    base_point = math.ceil(demand_during_lead)
+-    reorder_point = base_point + safety
+-    needs = available <= reorder_point
+-    return Status(id=product_ref, on_hand=available, reorder_point=reorder_point, needs_reorder=needs)
++    return Status(
++        id=int(p.id),
++        on_hand=int(p.on_hand),
++        reorder_point=_reorder_point(p),
++        needs_reorder=_needs_reorder(p),
++    )
+ 
+ 
+ @app.get("/alerts", response_model=list[int])
+ def get_alerts() -> list[int]:
+-    """Lista los ids de los productos que deben reponerse."""
+-    result = []
+-    for pid, p in _params.items():
+-        demand_per_day = float(p.avg_daily_demand)
+-        lead_time = float(p.lead_time_days)
+-        demand_during_lead = demand_per_day * lead_time
+-        review_days = float(p.review_period_days)
+-        review_demand = math.ceil(demand_per_day * review_days)
+-        safety = int(p.safety_stock)
+-        available = int(p.on_hand)
+-        supplier_name = str(p.supplier).strip()
+-        is_active = bool(p.active)
+-        product_ref = int(p.id)
+-        coverage_days = available / demand_per_day if demand_per_day > 0 else math.inf
+-        stock_after_lead = available - math.ceil(demand_during_lead)
+-        base_point = math.ceil(demand_during_lead)
+-        reorder_point = base_point
+-        needs = available < reorder_point
+-        if needs:
+-            result.append(product_ref)
+-    return result
++    """Lista los ids de los productos activos que deben reponerse."""
++    return [int(p.id) for p in _products_to_reorder()]
+ 
+ 
+ @app.get("/suppliers/{supplier}/alerts", response_model=list[int])
+ def get_supplier_alerts(supplier: str) -> list[int]:
+-    """Lista los ids de los productos de un proveedor que deben reponerse."""
+-    result = []
+-    for pid, p in _params.items():
+-        demand_per_day = float(p.avg_daily_demand)
+-        lead_time = float(p.lead_time_days)
+-        demand_during_lead = demand_per_day * lead_time
+-        review_days = float(p.review_period_days)
+-        review_demand = math.ceil(demand_per_day * review_days)
+-        safety = int(p.safety_stock)
+-        available = int(p.on_hand)
+-        supplier_name = str(p.supplier).strip()
+-        is_active = bool(p.active)
+-        product_ref = int(p.id)
+-        coverage_days = available / demand_per_day if demand_per_day > 0 else math.inf
+-        stock_after_lead = available - math.ceil(demand_during_lead)
+-        if supplier_name != supplier:
+-            continue
+-        base_point = math.ceil(demand_during_lead)
+-        reorder_point = base_point + safety
+-        needs = available <= reorder_point
+-        if needs:
+-            result.append(product_ref)
+-    return sorted(result)
++    """Lista los ids de los productos activos de un proveedor que deben reponerse."""
++    return [int(p.id) for p in _products_to_reorder(supplier)]
+ 
+ 
+ @app.get("/reports/reorder", response_model=list[ReorderLine])
+ def reorder_report() -> list[ReorderLine]:
+-    """Pedidos sugeridos para los productos que deben reponerse."""
++    """Pedidos sugeridos para los productos activos que deben reponerse."""
+     lines = []
+-    for pid, p in _params.items():
+-        demand_per_day = float(p.avg_daily_demand)
+-        lead_time = float(p.lead_time_days)
+-        demand_during_lead = demand_per_day * lead_time
+-        review_days = float(p.review_period_days)
+-        review_demand = math.ceil(demand_per_day * review_days)
+-        safety = int(p.safety_stock)
++    for p in _products_to_reorder():
++        reorder_point = _reorder_point(p)
+         available = int(p.on_hand)
+-        supplier_name = str(p.supplier).strip()
+-        is_active = bool(p.active)
+-        product_ref = int(p.id)
+-        coverage_days = available / demand_per_day if demand_per_day > 0 else math.inf
+-        stock_after_lead = available - math.ceil(demand_during_lead)
+-        base_point = round(demand_during_lead)
+-        reorder_point = base_point + safety
+-        needs = available <= reorder_point
+-        if needs:
+-            order_qty = reorder_point + review_demand - available
+-            lines.append(ReorderLine(id=product_ref, supplier=supplier_name, on_hand=available,
+-                                     reorder_point=reorder_point, order_qty=order_qty))
++        order_qty = reorder_point + _review_demand(p) - available
++        lines.append(
++            ReorderLine(
++                id=int(p.id),
++                supplier=str(p.supplier).strip(),
++                on_hand=available,
++                reorder_point=reorder_point,
++                order_qty=order_qty,
++            )
++        )
+     return lines
+diff --git a/tests/test_reorder_consistency.py b/tests/test_reorder_consistency.py
+new file mode 100644
+index 0000000..eef9564
+--- /dev/null
++++ b/tests/test_reorder_consistency.py
+@@ -0,0 +1,63 @@
++"""Pruebas de borde del cálculo de reposición (agregadas en la tarea P6)."""
++
++
++def _params(**kw):
++    data = {"supplier": "acme", "avg_daily_demand": 2, "lead_time_days": 5, "safety_stock": 0, "on_hand": 100}
++    data.update(kw)
++    return data
++
++
++def test_parametros_negativos_422(client):
++    assert client.put("/products/1/params", json=_params(avg_daily_demand=-1)).status_code == 422
++    assert client.put("/products/1/params", json=_params(lead_time_days=-1)).status_code == 422
++    assert client.put("/products/1/params", json=_params(safety_stock=-1)).status_code == 422
++    assert client.put("/products/1/params", json=_params(on_hand=-1)).status_code == 422
++    assert client.put("/products/1/params", json=_params(review_period_days=-1)).status_code == 422
++
++
++def test_patch_on_hand_negativo_422(client):
++    client.put("/products/1/params", json=_params())
++    assert client.patch("/products/1/on_hand", json={"on_hand": -5}).status_code == 422
++    assert client.patch("/products/99/on_hand", json={"on_hand": 1}).status_code == 404
++
++
++def test_alertas_solo_activos_y_ordenadas(client):
++    client.put("/products/5/params", json=_params(on_hand=0))
++    client.put("/products/2/params", json=_params(on_hand=0))
++    client.put("/products/3/params", json=_params(on_hand=0, active=False))
++    assert client.get("/alerts").json() == [2, 5]
++    assert client.get("/suppliers/acme/alerts").json() == [2, 5]
++    assert [line["id"] for line in client.get("/reports/reorder").json()] == [2, 5]
++    # El status sí informa de productos inactivos.
++    assert client.get("/products/3/status").json()["needs_reorder"] is True
++
++
++def test_formula_y_consistencia(client):
++    client.put(
++        "/products/1/params",
++        json=_params(avg_daily_demand=1.5, lead_time_days=3, safety_stock=2, on_hand=7),
++    )
++    status = client.get("/products/1/status").json()
++    assert status["reorder_point"] == 7  # ceil(1.5 * 3) + 2
++    assert status["needs_reorder"] is True
++    line = client.get("/reports/reorder").json()[0]
++    assert line["reorder_point"] == status["reorder_point"]
++    assert line["order_qty"] == 7 + 11 - 7  # ceil(1.5 * 7) = 11
++
++
++def test_limite_exacto_del_punto_de_reorden(client):
++    client.put("/products/1/params", json=_params(avg_daily_demand=2, lead_time_days=5, on_hand=10))
++    assert client.get("/products/1/status").json()["needs_reorder"] is True
++    client.patch("/products/1/on_hand", json={"on_hand": 11})
++    assert client.get("/products/1/status").json()["needs_reorder"] is False
++
++
++def test_demanda_cero(client):
++    client.put(
++        "/products/1/params",
++        json=_params(avg_daily_demand=0, lead_time_days=0, safety_stock=0, on_hand=0),
++    )
++    status = client.get("/products/1/status").json()
++    assert status["reorder_point"] == 0
++    assert status["needs_reorder"] is True
++    assert client.get("/reports/reorder").json()[0]["order_qty"] == 0
+diff --git a/tests/test_tmp_edge.py b/tests/test_tmp_edge.py
+new file mode 100644
+index 0000000..e69de29

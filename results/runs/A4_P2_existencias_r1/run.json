@@ -1,0 +1,33 @@
+{
+  "run_id": "A4_P2_existencias_r1",
+  "arch": "A4",
+  "project": "P2_existencias",
+  "rep": 1,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "ok",
+  "error": null,
+  "stop_reason": "approved",
+  "duration_s": 53.62,
+  "llm_calls": 11,
+  "input_tokens": 42143,
+  "output_tokens": 7312,
+  "calls_by_role": {
+    "implementer": 7,
+    "reviewer": 4,
+    "corrector": 0
+  },
+  "review": {
+    "approved": true,
+    "issues": [
+      "Observación menor (no bloqueante): el bucle de agregación de totales duplica la lógica de `stock_totals`; podría extraerse a un helper privado para evitar divergencias futuras.",
+      "Observación menor (no bloqueante): `?warehouse=` (cadena vacía) se interpreta como código de almacén y responde 404 en lugar de tratarse como parámetro ausente; comportamiento aceptable pero conviene documentarlo."
+    ]
+  },
+  "budget_total": 30,
+  "started_at": "2026-12-06T05:35:57.855362+00:00",
+  "finished_at": "2026-12-06T05:36:51.493397+00:00"
+}

@@ -1,0 +1,223 @@
+diff --git a/app/main.py b/app/main.py
+index 91a395d..7f9cfd2 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -3,16 +3,18 @@
+ Registra los ajustes manuales de stock (quién, cuánto y por qué), su aprobación o rechazo
+ por un supervisor y un resumen neto por producto. Almacenamiento en memoria.
+ """
+-from datetime import datetime
++from datetime import date, datetime
+ from typing import Literal
+ 
+-from fastapi import FastAPI, HTTPException
+-from pydantic import BaseModel, Field
++from fastapi import FastAPI, HTTPException, Query
++from pydantic import BaseModel, Field, field_validator
+ 
+ app = FastAPI(title="P5 - Auditoría de ajustes")
+ 
+ Status = Literal["pending", "approved", "rejected"]
+ 
++REASON_MIN_LENGTH = 5
++
+ 
+ class AdjustmentIn(BaseModel):
+     """Ajuste que envía el cliente.
+@@ -27,6 +29,23 @@ class AdjustmentIn(BaseModel):
+     reason: str
+     created_at: datetime | None = None
+ 
++    @field_validator("delta")
++    @classmethod
++    def _delta_not_zero(cls, value: int) -> int:
++        """Un ajuste de 0 no tiene sentido: se rechaza."""
++        if value == 0:
++            raise ValueError("delta_must_not_be_zero")
++        return value
++
++    @field_validator("reason")
++    @classmethod
++    def _reason_trimmed_and_long_enough(cls, value: str) -> str:
++        """Guarda el motivo sin espacios extremos y exige un mínimo de caracteres."""
++        cleaned = value.strip()
++        if len(cleaned) < REASON_MIN_LENGTH:
++            raise ValueError(f"reason_must_have_at_least_{REASON_MIN_LENGTH}_characters")
++        return cleaned
++
+ 
+ class Adjustment(BaseModel):
+     """Ajuste registrado."""
+@@ -71,6 +90,11 @@ def _now() -> datetime:
+     return datetime.now()
+ 
+ 
++def _naive(value: datetime) -> datetime:
++    """Quita la zona horaria (si la hay) para poder comparar y ordenar fechas."""
++    return value.replace(tzinfo=None) if value.tzinfo is not None else value
++
++
+ def _adjustment_or_404(adjustment_id: int) -> Adjustment:
+     """Devuelve el ajuste o lanza 404 si no existe."""
+     adjustment = _adjustments.get(adjustment_id)
+@@ -82,6 +106,8 @@ def _adjustment_or_404(adjustment_id: int) -> Adjustment:
+ def _review(adjustment_id: int, data: ReviewIn, new_status: Status) -> Adjustment:
+     """Cambia el estado de un ajuste pendiente y registra quién lo revisó."""
+     adjustment = _adjustment_or_404(adjustment_id)
++    if data.approver == adjustment.user:
++        raise HTTPException(status_code=403, detail="self_approval_forbidden")
+     if adjustment.status != "pending":
+         raise HTTPException(status_code=409, detail="already_reviewed")
+     adjustment.status = new_status
+@@ -89,6 +115,34 @@ def _review(adjustment_id: int, data: ReviewIn, new_status: Status) -> Adjustmen
+     return adjustment
+ 
+ 
++def _matches(
++    adjustment: Adjustment,
++    user: str | None,
++    product_id: int | None,
++    status: Status | None,
++    date_from: date | None,
++    date_to: date | None,
++) -> bool:
++    """Indica si el ajuste cumple todos los filtros indicados (rango de fechas inclusivo)."""
++    if user is not None and adjustment.user != user:
++        return False
++    if product_id is not None and adjustment.product_id != product_id:
++        return False
++    if status is not None and adjustment.status != status:
++        return False
++    day = _naive(adjustment.created_at).date()
++    if date_from is not None and day < date_from:
++        return False
++    if date_to is not None and day > date_to:
++        return False
++    return True
++
++
++def _sort_key(adjustment: Adjustment) -> tuple[datetime, int]:
++    """Clave de orden: fecha (sin zona horaria) y, a igualdad, id."""
++    return _naive(adjustment.created_at), adjustment.id
++
++
+ @app.post("/adjustments", status_code=201, response_model=Adjustment)
+ def create_adjustment(data: AdjustmentIn) -> Adjustment:
+     """Registra un ajuste de inventario (queda pendiente de revisión)."""
+@@ -107,9 +161,26 @@ def create_adjustment(data: AdjustmentIn) -> Adjustment:
+ 
+ 
+ @app.get("/adjustments", response_model=list[Adjustment])
+-def list_adjustments() -> list[Adjustment]:
+-    """Lista todos los ajustes registrados."""
+-    return list(_adjustments.values())
++def list_adjustments(
++    user: str | None = None,
++    product_id: int | None = None,
++    status: Status | None = None,
++    date_from: date | None = None,
++    date_to: date | None = None,
++    limit: int = Query(50, ge=1, le=100),
++    offset: int = Query(0, ge=0),
++) -> list[Adjustment]:
++    """Lista los ajustes registrados, con filtros, orden y paginación."""
++    if date_from is not None and date_to is not None and date_from > date_to:
++        raise HTTPException(status_code=422, detail="invalid_date_range")
++
++    selected = [
++        adjustment
++        for adjustment in _adjustments.values()
++        if _matches(adjustment, user, product_id, status, date_from, date_to)
++    ]
++    selected.sort(key=_sort_key, reverse=True)
++    return selected[offset:offset + limit]
+ 
+ 
+ @app.get("/adjustments/summary", response_model=list[ProductSummary])
+diff --git a/tests/test_audit.py b/tests/test_audit.py
+new file mode 100644
+index 0000000..276254c
+--- /dev/null
++++ b/tests/test_audit.py
+@@ -0,0 +1,78 @@
++"""Pruebas de la auditoría de ajustes: validaciones, auto-revisión, filtros y paginación."""
++
++
++def _adj(**kw):
++    data = {"product_id": 1, "delta": -2, "user": "ana", "reason": "merma por rotura"}
++    data.update(kw)
++    return data
++
++
++def test_reason_obligatorio_minimo_y_recortado(client):
++    assert client.post("/adjustments", json=_adj(reason="     ")).status_code == 422
++    assert client.post("/adjustments", json=_adj(reason="  abcd  ")).status_code == 422
++    r = client.post("/adjustments", json=_adj(reason="  abcde  "))
++    assert r.status_code == 201
++    assert r.json()["reason"] == "abcde"
++
++
++def test_delta_cero_422(client):
++    assert client.post("/adjustments", json=_adj(delta=0)).status_code == 422
++
++
++def test_no_auto_aprobacion(client):
++    client.post("/adjustments", json=_adj())
++    for action in ("approve", "reject"):
++        r = client.post(f"/adjustments/1/{action}", json={"approver": "ana"})
++        assert r.status_code == 403
++        assert r.json() == {"detail": "self_approval_forbidden"}
++    assert client.get("/adjustments/1").json()["status"] == "pending"
++    assert client.post("/adjustments/1/approve", json={"approver": "jefe"}).status_code == 200
++
++
++def test_filtros_orden_y_paginacion(client):
++    client.post("/adjustments", json=_adj(created_at="2026-01-10T09:00:00", user="ana"))
++    client.post("/adjustments", json=_adj(created_at="2026-01-10T09:00:00", user="luis"))
++    client.post("/adjustments", json=_adj(created_at="2026-01-12T09:00:00", user="ana", product_id=2))
++    client.post("/adjustments", json=_adj(created_at="2026-01-05T09:00:00", user="ana"))
++
++    assert [a["id"] for a in client.get("/adjustments").json()] == [3, 2, 1, 4]
++    assert [a["id"] for a in client.get("/adjustments", params={"user": "ana"}).json()] == [3, 1, 4]
++    assert [a["id"] for a in client.get("/adjustments", params={"product_id": 2}).json()] == [3]
++    assert [a["id"] for a in client.get(
++        "/adjustments", params={"date_from": "2026-01-10", "date_to": "2026-01-10"}).json()] == [2, 1]
++    assert [a["id"] for a in client.get(
++        "/adjustments", params={"date_from": "2026-01-11"}).json()] == [3]
++    assert [a["id"] for a in client.get(
++        "/adjustments", params={"limit": 2, "offset": 1}).json()] == [2, 1]
++
++
++def test_parametros_invalidos_422(client):
++    assert client.get("/adjustments", params={"date_from": "2026-01-12", "date_to": "2026-01-10"}).status_code == 422
++    assert client.get("/adjustments", params={"date_from": "10-01-2026"}).status_code == 422
++    assert client.get("/adjustments", params={"limit": 0}).status_code == 422
++    assert client.get("/adjustments", params={"limit": 101}).status_code == 422
++    assert client.get("/adjustments", params={"offset": -1}).status_code == 422
++    assert client.get("/adjustments", params={"status": "nope"}).status_code == 422
++
++
++def test_filtro_por_status(client):
++    client.post("/adjustments", json=_adj())
++    client.post("/adjustments", json=_adj())
++    client.post("/adjustments/1/approve", json={"approver": "jefe"})
++    assert [a["id"] for a in client.get("/adjustments", params={"status": "approved"}).json()] == [1]
++    assert [a["id"] for a in client.get("/adjustments", params={"status": "pending"}).json()] == [2]
++
++
++def test_limite_por_defecto_50(client):
++    for _ in range(60):
++        client.post("/adjustments", json=_adj())
++    assert len(client.get("/adjustments").json()) == 50
++    assert len(client.get("/adjustments", params={"limit": 100}).json()) == 60
++
++
++def test_orden_y_filtro_con_zona_horaria(client):
++    client.post("/adjustments", json=_adj(created_at="2026-01-10T09:00:00+02:00"))
++    client.post("/adjustments", json=_adj(created_at="2026-01-10T08:00:00+00:00"))
++    assert [a["id"] for a in client.get("/adjustments").json()] == [1, 2]
++    assert [a["id"] for a in client.get(
++        "/adjustments", params={"date_from": "2026-01-10", "date_to": "2026-01-10"}).json()] == [1, 2]
+diff --git a/tests/test_tmp_check.py b/tests/test_tmp_check.py
+new file mode 100644
+index 0000000..e69de29

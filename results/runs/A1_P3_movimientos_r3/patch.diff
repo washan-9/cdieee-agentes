@@ -1,0 +1,94 @@
+diff --git a/app/main.py b/app/main.py
+index d1af12f..21da63e 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -6,7 +6,7 @@ y mantiene el saldo y el kárdex de cada producto. Almacenamiento en memoria.
+ from typing import Literal
+ 
+ from fastapi import FastAPI, HTTPException
+-from pydantic import BaseModel
++from pydantic import BaseModel, Field
+ 
+ app = FastAPI(title="P3 - Movimientos de inventario")
+ 
+@@ -18,7 +18,7 @@ class MovementIn(BaseModel):
+ 
+     product_id: int
+     type: MovementType
+-    quantity: int
++    quantity: int = Field(gt=0)
+     reference: str | None = None
+ 
+ 
+@@ -26,10 +26,12 @@ class Movement(MovementIn):
+     """Movimiento registrado.
+ 
+     `reverts` indica el id del movimiento que este revierte (si es una reversión).
++    `reverted_by` indica el id de la reversión que anuló este movimiento, o None.
+     """
+ 
+     id: int
+     reverts: int | None = None
++    reverted_by: int | None = None
+ 
+ 
+ class Balance(BaseModel):
+@@ -67,13 +69,20 @@ def _signed(movement_type: str, quantity: int) -> int:
+ 
+ 
+ def _record(data: MovementIn, reverts: int | None = None) -> Movement:
+-    """Registra un movimiento y actualiza el saldo del producto."""
++    """Registra un movimiento y actualiza el saldo del producto.
++
++    Si el movimiento dejaría el saldo en negativo no se registra nada y se
++    responde 400 (sin consumir el id).
++    """
+     global _next_id
++    current = _balances.get(data.product_id, 0)
++    new_balance = current + _signed(data.type, data.quantity)
++    if new_balance < 0:
++        raise HTTPException(status_code=400, detail="insufficient_stock")
+     movement = Movement(id=_next_id, reverts=reverts, **data.model_dump())
+     _next_id += 1
+     _movements[movement.id] = movement
+-    current = _balances.get(data.product_id, 0)
+-    _balances[data.product_id] = current + _signed(data.type, data.quantity)
++    _balances[data.product_id] = new_balance
+     return movement
+ 
+ 
+@@ -110,18 +119,22 @@ def get_movement(movement_id: int) -> Movement:
+ def revert_movement(movement_id: int) -> Movement:
+     """Crea el movimiento opuesto al indicado (misma cantidad, tipo contrario)."""
+     original = _movement_or_404(movement_id)
++    if original.reverts is not None:
++        raise HTTPException(status_code=409, detail="cannot_revert_reversal")
++    if original.reverted_by is not None:
++        raise HTTPException(status_code=409, detail="already_reverted")
+     opposite: MovementType = "OUT" if original.type == "IN" else "IN"
+     data = MovementIn(product_id=original.product_id, type=opposite,
+                       quantity=original.quantity, reference=f"revert:{original.id}")
+-    return _record(data, reverts=original.id)
++    movement = _record(data, reverts=original.id)
++    original.reverted_by = movement.id
++    return movement
+ 
+ 
+ @app.get("/balance/{product_id}", response_model=Balance)
+ def get_balance(product_id: int) -> Balance:
+-    """Devuelve el saldo actual de un producto."""
+-    if product_id not in _balances:
+-        raise HTTPException(status_code=404, detail="product_not_found")
+-    return Balance(product_id=product_id, balance=_balances[product_id])
++    """Devuelve el saldo actual de un producto (0 si no tiene movimientos)."""
++    return Balance(product_id=product_id, balance=_balances.get(product_id, 0))
+ 
+ 
+ @app.get("/balances", response_model=list[Balance])
+@@ -140,6 +153,4 @@ def get_kardex(product_id: int) -> list[KardexLine]:
+             continue
+         running += _signed(m.type, m.quantity)
+         lines.append(KardexLine(movement_id=m.id, type=m.type, quantity=m.quantity, balance_after=running))
+-    if not lines:
+-        raise HTTPException(status_code=404, detail="product_not_found")
+     return lines

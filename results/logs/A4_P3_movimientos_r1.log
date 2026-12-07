@@ -1,0 +1,25 @@
+=== A4_P3_movimientos_r1 ===
+  [implementer #1 | quedan 29] list_files({}), read_file({"path": "app/main.py"})
+  [implementer #2 | quedan 28] read_file({"path": "tests/test_visible.py"}), read_file({"path": "conftest.py"})
+  [implementer #3 | quedan 27] write_file(path=app/main.py content_len=5237)
+  [implementer #4 | quedan 26] read_file({"path": "requirements.txt"}), run_tests({})
+  [implementer #5 | quedan 25] write_file(path=/tmp/check_new.py content_len=1921)
+  [implementer #6 | quedan 24] write_file(path=check_new_tmp.py content_len=1921)
+  [implementer #7 | quedan 23] run_tests({})
+  [implementer #8 | quedan 22] write_file(path=tests/test_tmp_check.py content_len=1816)
+  [implementer #9 | quedan 21] run_tests({})
+  [implementer #10 | quedan 20] write_file(path=tests/test_tmp_check.py content_len=0), write_file(path=check_new_tmp.py content_len=0)
+  [implementer #11 | quedan 19] read_file({"path": "tests/test_tmp_check.py"}), read_file({"path": "check_new_tmp.py"})
+  [implementer #12 | quedan 18] run_tests({})
+  [implementer #13 | quedan 17] read_file({"path": "app/main.py"})
+  [implementer #14 | quedan 16] finish({"summary": "Implementé las reglas de negocio en `app/main.p)
+  [reviewer #1 | quedan 15] list_files({}), read_file({"path": "app/main.py"})
+  [reviewer #2 | quedan 14] read_file({"path": "tests/test_visible.py"}), read_file({"path": "conftest.py"}), run_tests({})
+  [reviewer #3 | quedan 13] read_file({"path": "requirements.txt"}), read_file({"path": "check_new_tmp.py"}), read_file({"path": "tests/test_tmp_check.py"})
+  [reviewer #4 | quedan 12] (sin tools)
+  [reviewer #5 | quedan 11] (sin tools)
+  [reviewer] no emitió veredicto; se da por terminada la revisión
+=== A4_P3_movimientos_r1: ok | 19 llamadas | 98102+18678 tokens | 141.2s ===
+--- evaluando A4_P3_movimientos_r1 ---
+12 passed, 1 warning in 0.30s
+    M1=100.0% (12/12) | M2=2.333 (n=3, Δtotal=1) | M3=0.0 | M4=0.0 | +23/-12

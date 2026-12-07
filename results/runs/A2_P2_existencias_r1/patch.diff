@@ -1,0 +1,144 @@
+diff --git a/app/main.py b/app/main.py
+index 0ab6e4b..bff72ef 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -3,7 +3,7 @@
+ Registra almacenes (activos o inactivos) y la cantidad de cada producto en cada almacén.
+ Permite transferir stock entre almacenes y consultar totales. Almacenamiento en memoria.
+ """
+-from fastapi import FastAPI, HTTPException, Response
++from fastapi import FastAPI, HTTPException, Query, Response
+ from pydantic import BaseModel, Field
+ 
+ app = FastAPI(title="P2 - Existencias por almacén")
+@@ -54,6 +54,14 @@ class ProductTotal(BaseModel):
+     total: int
+ 
+ 
++class LowStockItem(BaseModel):
++    """Producto con existencia total por debajo del umbral indicado."""
++
++    product_id: int
++    total: int
++    missing: int
++
++
+ _warehouses: dict[str, WarehouseIn] = {}
+ # Clave: (product_id, código de almacén) -> cantidad
+ _stock: dict[tuple[int, str], int] = {}
+@@ -84,6 +92,15 @@ def _sorted_keys() -> list[tuple[int, str]]:
+     return sorted(_stock.keys())
+ 
+ 
++def _totals(warehouses: set[str] | None = None) -> dict[int, int]:
++    """Suma las cantidades por producto; si se indican almacenes, solo esos."""
++    totals: dict[int, int] = {}
++    for (pid, wh), qty in _stock.items():
++        if warehouses is None or wh in warehouses:
++            totals[pid] = totals.get(pid, 0) + qty
++    return totals
++
++
+ @app.post("/warehouses", status_code=201, response_model=WarehouseIn)
+ def create_warehouse(data: WarehouseIn) -> WarehouseIn:
+     """Registra un almacén nuevo (el código no se puede repetir)."""
+@@ -150,12 +167,34 @@ def list_stock(warehouse: str | None = None) -> list[StockEntry]:
+ @app.get("/stock/totals", response_model=list[ProductTotal])
+ def stock_totals() -> list[ProductTotal]:
+     """Cantidad total por producto sumando todos los almacenes."""
+-    totals: dict[int, int] = {}
+-    for (pid, _wh), qty in _stock.items():
+-        totals[pid] = totals.get(pid, 0) + qty
++    totals = _totals()
+     return [ProductTotal(product_id=pid, total=totals[pid]) for pid in sorted(totals)]
+ 
+ 
++@app.get("/stock/low", response_model=list[LowStockItem])
++def low_stock(
++    threshold: int = Query(default=10, ge=0),
++    warehouse: str | None = None,
++    include_inactive: bool = False,
++) -> list[LowStockItem]:
++    """Productos cuyo total en los almacenes considerados es menor que el umbral.
++
++    Sin `warehouse` se suman los almacenes activos (y los inactivos si
++    `include_inactive`); con `warehouse` se considera solo ese almacén, esté
++    activo o no. `missing` indica cuántas unidades faltan para el umbral.
++    """
++    if warehouse is not None:
++        _warehouse_or_404(warehouse)
++        considered = {warehouse}
++    else:
++        considered = {code for code, wh in _warehouses.items()
++                      if include_inactive or wh.active}
++    items = [LowStockItem(product_id=pid, total=total, missing=threshold - total)
++             for pid, total in _totals(considered).items() if total < threshold]
++    items.sort(key=lambda item: (item.total, item.product_id))
++    return items
++
++
+ @app.get("/stock/{product_id}", response_model=list[StockEntry])
+ def get_product_stock(product_id: int) -> list[StockEntry]:
+     """Lista las existencias de un producto en cada almacén."""
+diff --git a/tests/test_low_stock.py b/tests/test_low_stock.py
+new file mode 100644
+index 0000000..8b59822
+--- /dev/null
++++ b/tests/test_low_stock.py
+@@ -0,0 +1,53 @@
++"""Pruebas del endpoint GET /stock/low (existencias bajas por almacén)."""
++
++
++def _wh(client, code, active=True):
++    assert client.post("/warehouses", json={"code": code, "name": code.upper(), "active": active}).status_code == 201
++
++
++def test_low_por_defecto_suma_almacenes_activos(client):
++    _wh(client, "lima")
++    _wh(client, "cusco")
++    client.put("/stock/1/lima", json={"quantity": 5})
++    client.put("/stock/1/cusco", json={"quantity": 3})
++    client.put("/stock/2/lima", json={"quantity": 0})
++    client.put("/stock/3/lima", json={"quantity": 10})
++    r = client.get("/stock/low")
++    assert r.status_code == 200
++    assert r.json() == [
++        {"product_id": 2, "total": 0, "missing": 10},
++        {"product_id": 1, "total": 8, "missing": 2},
++    ]
++
++
++def test_low_ignora_almacenes_inactivos_salvo_include_inactive(client):
++    _wh(client, "lima")
++    _wh(client, "cusco", active=False)
++    client.put("/stock/1/lima", json={"quantity": 5})
++    client.put("/stock/1/cusco", json={"quantity": 1})
++    client.put("/stock/2/cusco", json={"quantity": 2})
++    assert client.get("/stock/low").json() == [{"product_id": 1, "total": 5, "missing": 5}]
++    assert client.get("/stock/low", params={"include_inactive": "true"}).json() == [
++        {"product_id": 2, "total": 2, "missing": 8},
++        {"product_id": 1, "total": 6, "missing": 4},
++    ]
++
++
++def test_low_filtra_por_almacen_aunque_este_inactivo(client):
++    _wh(client, "lima")
++    _wh(client, "cusco", active=False)
++    client.put("/stock/1/lima", json={"quantity": 5})
++    client.put("/stock/1/cusco", json={"quantity": 1})
++    client.put("/stock/2/cusco", json={"quantity": 2})
++    assert client.get("/stock/low", params={"warehouse": "cusco"}).json() == [
++        {"product_id": 1, "total": 1, "missing": 9},
++        {"product_id": 2, "total": 2, "missing": 8},
++    ]
++
++
++def test_low_errores(client):
++    _wh(client, "lima")
++    assert client.get("/stock/low", params={"threshold": -1}).status_code == 422
++    assert client.get("/stock/low", params={"threshold": "x"}).status_code == 422
++    assert client.get("/stock/low", params={"warehouse": "nope"}).status_code == 404
++    assert client.get("/stock/low", params={"threshold": 0}).json() == []
+diff --git a/tests/test_tmp_check.py b/tests/test_tmp_check.py
+new file mode 100644
+index 0000000..e69de29

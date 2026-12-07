@@ -1,14 +1,17 @@
 """P5 — Auditoría de ajustes de inventario.
 
-Registra los ajustes manuales de stock (quién, cuánto y por qué) para auditoría.
-Almacenamiento en memoria.
+Registra los ajustes manuales de stock (quién, cuánto y por qué), su aprobación o rechazo
+por un supervisor y un resumen neto por producto. Almacenamiento en memoria.
 """
 from datetime import date, datetime
+from typing import Literal
 
-from fastapi import FastAPI
-from pydantic import BaseModel, field_validator
+from fastapi import FastAPI, HTTPException, Query
+from pydantic import BaseModel, Field, field_validator
 
 app = FastAPI(title="P5 - Auditoría de ajustes")
+
+Status = Literal["pending", "approved", "rejected"]
 
 
 class AdjustmentIn(BaseModel):
@@ -20,17 +23,25 @@ class AdjustmentIn(BaseModel):
 
     product_id: int
     delta: int
-    user: str
+    user: str = Field(min_length=1)
     reason: str
     created_at: datetime | None = None
 
     @field_validator("reason")
     @classmethod
     def validate_reason(cls, value: str) -> str:
-        """El motivo es obligatorio: mínimo 5 caracteres sin contar espacios laterales."""
+        """Motivo obligatorio: mínimo 5 caracteres sin espacios laterales (se guarda recortado)."""
         value = value.strip()
         if len(value) < 5:
             raise ValueError("reason debe tener al menos 5 caracteres")
+        return value
+
+    @field_validator("delta")
+    @classmethod
+    def validate_delta(cls, value: int) -> int:
+        """Un ajuste de 0 unidades no tiene sentido."""
+        if value == 0:
+            raise ValueError("delta no puede ser 0")
         return value
 
 
@@ -43,9 +54,25 @@ class Adjustment(BaseModel):
     user: str
     reason: str
     created_at: datetime
+    status: Status = "pending"
+    reviewed_by: str | None = None
 
 
-_adjustments: list[Adjustment] = []
+class ReviewIn(BaseModel):
+    """Supervisor que aprueba o rechaza un ajuste."""
+
+    approver: str = Field(min_length=1)
+
+
+class ProductSummary(BaseModel):
+    """Resumen de ajustes aprobados de un producto."""
+
+    product_id: int
+    net_delta: int
+    approved_count: int
+
+
+_adjustments: dict[int, Adjustment] = {}
 _next_id = 1
 
 
@@ -61,9 +88,29 @@ def _now() -> datetime:
     return datetime.now()
 
 
+def _adjustment_or_404(adjustment_id: int) -> Adjustment:
+    """Devuelve el ajuste o lanza 404 si no existe."""
+    adjustment = _adjustments.get(adjustment_id)
+    if adjustment is None:
+        raise HTTPException(status_code=404, detail="adjustment_not_found")
+    return adjustment
+
+
+def _review(adjustment_id: int, data: ReviewIn, new_status: Status) -> Adjustment:
+    """Cambia el estado de un ajuste pendiente y registra quién lo revisó."""
+    adjustment = _adjustment_or_404(adjustment_id)
+    if data.approver == adjustment.user:
+        raise HTTPException(status_code=403, detail="self_approval_forbidden")
+    if adjustment.status != "pending":
+        raise HTTPException(status_code=409, detail="already_reviewed")
+    adjustment.status = new_status
+    adjustment.reviewed_by = data.approver
+    return adjustment
+
+
 @app.post("/adjustments", status_code=201, response_model=Adjustment)
 def create_adjustment(data: AdjustmentIn) -> Adjustment:
-    """Registra un ajuste de inventario."""
+    """Registra un ajuste de inventario (queda pendiente de revisión)."""
     global _next_id
     adjustment = Adjustment(
         id=_next_id,
@@ -73,23 +120,19 @@ def create_adjustment(data: AdjustmentIn) -> Adjustment:
         reason=data.reason,
         created_at=data.created_at or _now(),
     )
-    _adjustments.append(adjustment)
+    _adjustments[adjustment.id] = adjustment
     _next_id += 1
     return adjustment
 
 
-def _matches(
-    adj: Adjustment,
-    user: str | None,
-    product_id: int | None,
-    date_from: date | None,
-    date_to: date | None,
-) -> bool:
+def _matches(adj: Adjustment, user: str | None, product_id: int | None, status: Status | None,
+             date_from: date | None, date_to: date | None) -> bool:
     """Indica si un ajuste cumple todos los filtros indicados."""
     day = adj.created_at.date()
     return (
         (user is None or adj.user == user)
         and (product_id is None or adj.product_id == product_id)
+        and (status is None or adj.status == status)
         and (date_from is None or day >= date_from)
         and (date_to is None or day <= date_to)
     )
@@ -99,9 +142,45 @@ def _matches(
 def list_adjustments(
     user: str | None = None,
     product_id: int | None = None,
+    status: Status | None = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
 ) -> list[Adjustment]:
-    """Lista los ajustes filtrados, del más reciente al más antiguo."""
-    found = [a for a in _adjustments if _matches(a, user, product_id, date_from, date_to)]
-    return sorted(found, key=lambda a: (a.created_at, a.id), reverse=True)
+    """Lista los ajustes filtrados, del más reciente al más antiguo, paginados."""
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(status_code=422, detail="invalid_date_range")
+    found = [a for a in _adjustments.values()
+             if _matches(a, user, product_id, status, date_from, date_to)]
+    found.sort(key=lambda a: (a.created_at, a.id), reverse=True)
+    return found[offset:offset + limit]
+
+
+@app.get("/adjustments/summary", response_model=list[ProductSummary])
+def adjustments_summary() -> list[ProductSummary]:
+    """Delta neto y cantidad de ajustes aprobados por producto."""
+    net: dict[int, list[int]] = {}
+    for adj in _adjustments.values():
+        if adj.status == "approved":
+            net.setdefault(adj.product_id, []).append(adj.delta)
+    return [ProductSummary(product_id=pid, net_delta=sum(d), approved_count=len(d))
+            for pid, d in sorted(net.items())]
+
+
+@app.get("/adjustments/{adjustment_id}", response_model=Adjustment)
+def get_adjustment(adjustment_id: int) -> Adjustment:
+    """Obtiene un ajuste por id."""
+    return _adjustment_or_404(adjustment_id)
+
+
+@app.post("/adjustments/{adjustment_id}/approve", response_model=Adjustment)
+def approve_adjustment(adjustment_id: int, data: ReviewIn) -> Adjustment:
+    """Aprueba un ajuste pendiente."""
+    return _review(adjustment_id, data, "approved")
+
+
+@app.post("/adjustments/{adjustment_id}/reject", response_model=Adjustment)
+def reject_adjustment(adjustment_id: int, data: ReviewIn) -> Adjustment:
+    """Rechaza un ajuste pendiente."""
+    return _review(adjustment_id, data, "rejected")

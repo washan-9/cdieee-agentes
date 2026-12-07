@@ -1,0 +1,16 @@
+=== A3_P5_auditoria_r3 ===
+  [implementer #1 | quedan 29] list_files({}), read_file({"path": "app/main.py"})
+  [implementer #2 | quedan 28] read_file({"path": "tests/test_visible.py"}), read_file({"path": "conftest.py"}), read_file({"path": "requirements.txt"})
+  [implementer #3 | quedan 27] write_file(path=app/main.py content_len=5977)
+  [implementer #4 | quedan 26] run_tests({})
+  [implementer #5 | quedan 25] run_tests({})
+  [implementer #6 | quedan 24] finish({"summary": "Implementé la auditoría de ajustes en app/main.)
+  [reviewer #1 | quedan 23] list_files({}), read_file({"path": "app/main.py"})
+  [reviewer #2 | quedan 22] read_file({"path": "tests/test_visible.py"}), read_file({"path": "requirements.txt"}), read_file({"path": "conftest.py"})
+  [reviewer #3 | quedan 21] run_tests({}), read_file({"path": "TASK.md"})
+  [reviewer #4 | quedan 20] (sin tools)
+  [reviewer #5 | quedan 19] submit_review({"approved": true, "issues": ["Riesgo de 500 en GET /adjustm)
+=== A3_P5_auditoria_r3: ok | 11 llamadas | 40946+14122 tokens | 57.1s ===
+--- evaluando A3_P5_auditoria_r3 ---
+12 passed, 1 warning in 0.36s
+    M1=100.0% (12/12) | M2=6.5 (n=4, Δtotal=23) | M3=0.0 | M4=0.0 | +49/-6

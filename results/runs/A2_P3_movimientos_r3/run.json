@@ -1,0 +1,27 @@
+{
+  "run_id": "A2_P3_movimientos_r3",
+  "arch": "A2",
+  "project": "P3_movimientos",
+  "rep": 3,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "ok",
+  "error": null,
+  "stop_reason": "finish",
+  "duration_s": 183.69,
+  "llm_calls": 21,
+  "input_tokens": 186279,
+  "output_tokens": 22160,
+  "calls_by_role": {
+    "implementer": 21,
+    "reviewer": 0,
+    "corrector": 0
+  },
+  "review": null,
+  "budget_total": 30,
+  "started_at": "2026-12-06T05:07:44.204943+00:00",
+  "finished_at": "2026-12-06T05:10:47.941802+00:00"
+}

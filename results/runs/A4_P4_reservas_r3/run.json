@@ -1,0 +1,32 @@
+{
+  "run_id": "A4_P4_reservas_r3",
+  "arch": "A4",
+  "project": "P4_reservas",
+  "rep": 3,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "ok",
+  "error": null,
+  "stop_reason": "approved",
+  "duration_s": 33.21,
+  "llm_calls": 10,
+  "input_tokens": 34341,
+  "output_tokens": 7373,
+  "calls_by_role": {
+    "implementer": 6,
+    "reviewer": 4,
+    "corrector": 0
+  },
+  "review": {
+    "approved": true,
+    "issues": [
+      "Observación menor (no bloqueante): el 422 por `quantity > cantidad reservada` devuelve `{\"detail\": \"invalid_quantity\"}` mientras que el 422 por `quantity < 1` devuelve el cuerpo de validación estándar de FastAPI (lista de errores). Ambos cumplen el criterio (422 sin cambios), pero si se busca consistencia de contrato convendría validar `quantity` manualmente y devolver el mismo formato de `detail`."
+    ]
+  },
+  "budget_total": 30,
+  "started_at": "2026-12-06T06:00:20.797887+00:00",
+  "finished_at": "2026-12-06T06:00:54.034137+00:00"
+}

@@ -1,0 +1,34 @@
+{
+  "run_id": "A3_P4_reservas_r2",
+  "arch": "A3",
+  "project": "P4_reservas",
+  "rep": 2,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "ok",
+  "error": null,
+  "stop_reason": "approved",
+  "duration_s": 53.99,
+  "llm_calls": 13,
+  "input_tokens": 48986,
+  "output_tokens": 9539,
+  "calls_by_role": {
+    "implementer": 8,
+    "reviewer": 5,
+    "corrector": 0
+  },
+  "review": {
+    "approved": true,
+    "issues": [
+      "Observación menor (no bloqueante): FastAPI valida `quantity` (ge=1) antes de resolver la reserva, así que `DELETE /reservations/999?quantity=0` devuelve 422 en lugar del 404 de 'reserva inexistente'. Si se quiere priorizar el 404, mover la validación de rango dentro del handler (p. ej. `quantity: int | None = None` y comprobar `quantity < 1` tras `_reservation_or_404`).",
+      "Observación menor (no bloqueante): `stock.reserved -= released` no tiene guarda defensiva; añadir una comprobación (o `max(0, ...)`) evitaría un `reserved` negativo si en el futuro se permite modificar/borrar stock de un producto con reservas activas.",
+      "Observación menor (no bloqueante): la secuencia de comprobaciones de estado (cancelled → 409 already_cancelled, confirmed → 409 already_confirmed) está duplicada en `confirm_reservation` y `cancel_reservation`; podría extraerse a un helper `_ensure_active(reservation)` para evitar divergencias futuras."
+    ]
+  },
+  "budget_total": 30,
+  "started_at": "2026-12-06T05:17:39.399404+00:00",
+  "finished_at": "2026-12-06T05:18:33.413197+00:00"
+}

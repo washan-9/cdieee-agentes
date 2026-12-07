@@ -11,24 +11,33 @@ def test_crear_y_obtener(client):
     r = client.post("/products", json=_payload())
     assert r.status_code == 201
     pid = r.json()["id"]
-    r = client.get(f"/products/{pid}")
-    assert r.status_code == 200
-    assert r.json()["name"] == "Tornillo"
+    assert client.get(f"/products/{pid}").json()["name"] == "Tornillo"
 
 
-def test_listar(client):
-    client.post("/products", json=_payload(sku="A-1"))
-    client.post("/products", json=_payload(sku="B-2"))
-    r = client.get("/products")
-    assert r.status_code == 200
-    assert len(r.json()) == 2
+def test_filtros_y_paginacion(client):
+    client.post("/products", json=_payload(sku="A-1", category="ferreteria", price=2))
+    client.post("/products", json=_payload(sku="B-2", category="pintura", price=30))
+    client.post("/products", json=_payload(sku="C-3", category="pintura", price=50, active=False))
+    assert len(client.get("/products", params={"category": "PINTURA"}).json()) == 2
+    assert len(client.get("/products", params={"only_active": True}).json()) == 2
+    assert len(client.get("/products", params={"min_price": 10, "max_price": 40}).json()) == 1
+    assert [p["sku"] for p in client.get("/products", params={"limit": 1, "offset": 1}).json()] == ["B-2"]
 
 
-def test_actualizar(client):
+def test_patch_parcial(client):
     pid = client.post("/products", json=_payload()).json()["id"]
-    r = client.put(f"/products/{pid}", json=_payload(name="Tuerca"))
+    r = client.patch(f"/products/{pid}", json={"name": "Tuerca"})
     assert r.status_code == 200
     assert r.json()["name"] == "Tuerca"
+    assert r.json()["price"] == 1.5
+
+
+def test_bulk_y_categorias(client):
+    r = client.post("/products/bulk", json=[_payload(sku="A-1"), _payload(sku="B-2", category="pintura", price=3.5)])
+    assert r.status_code == 201
+    assert len(r.json()) == 2
+    cats = client.get("/categories").json()
+    assert [c["category"] for c in cats] == ["ferreteria", "pintura"]
 
 
 def test_eliminar_y_404(client):

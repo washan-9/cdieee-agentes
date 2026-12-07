@@ -1,0 +1,179 @@
+diff --git a/app/main.py b/app/main.py
+index 182b4cb..b18f81c 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -6,7 +6,7 @@ por proveedor) y genera el reporte de pedidos sugeridos. Almacenamiento en memor
+ import math
+ 
+ from fastapi import FastAPI, HTTPException
+-from pydantic import BaseModel
++from pydantic import BaseModel, Field
+ 
+ app = FastAPI(title="P6 - Alertas de reposición")
+ 
+@@ -15,11 +15,11 @@ class ParamsIn(BaseModel):
+     """Parámetros de inventario de un producto."""
+ 
+     supplier: str
+-    avg_daily_demand: float
+-    lead_time_days: float
+-    safety_stock: int
+-    on_hand: int
+-    review_period_days: float = 7
++    avg_daily_demand: float = Field(ge=0)
++    lead_time_days: float = Field(ge=0)
++    safety_stock: int = Field(ge=0)
++    on_hand: int = Field(ge=0)
++    review_period_days: float = Field(default=7, ge=0)
+     active: bool = True
+ 
+ 
+@@ -32,7 +32,7 @@ class Params(ParamsIn):
+ class OnHandIn(BaseModel):
+     """Nueva existencia física de un producto."""
+ 
+-    on_hand: int
++    on_hand: int = Field(ge=0)
+ 
+ 
+ class Status(BaseModel):
+@@ -70,6 +70,28 @@ def _params_or_404(product_id: int) -> Params:
+     return p
+ 
+ 
++def reorder_point(p: Params) -> int:
++    """Único cálculo del punto de reorden de un producto."""
++    return math.ceil(float(p.avg_daily_demand) * float(p.lead_time_days)) + int(p.safety_stock)
++
++
++def needs_reorder(p: Params) -> bool:
++    """Indica si el producto debe reponerse según el punto de reorden."""
++    return int(p.on_hand) <= reorder_point(p)
++
++
++def _order_qty(p: Params) -> int:
++    """Cantidad sugerida a pedir en el reporte de reposición."""
++    review_demand = math.ceil(float(p.avg_daily_demand) * float(p.review_period_days))
++    return reorder_point(p) + review_demand - int(p.on_hand)
++
++
++def _active_to_reorder() -> list[Params]:
++    """Productos activos que deben reponerse, ordenados por id ascendente."""
++    return [p for p in sorted(_params.values(), key=lambda p: p.id)
++            if p.active and needs_reorder(p)]
++
++
+ @app.put("/products/{product_id}/params", response_model=Params)
+ def set_params(product_id: int, data: ParamsIn) -> Params:
+     """Registra o reemplaza los parámetros de inventario de un producto."""
+@@ -90,98 +112,27 @@ def update_on_hand(product_id: int, data: OnHandIn) -> Params:
+ def get_status(product_id: int) -> Status:
+     """Devuelve el punto de reorden y si el producto debe reponerse."""
+     p = _params_or_404(product_id)
+-    demand_per_day = float(p.avg_daily_demand)
+-    lead_time = float(p.lead_time_days)
+-    demand_during_lead = demand_per_day * lead_time
+-    review_days = float(p.review_period_days)
+-    review_demand = math.ceil(demand_per_day * review_days)
+-    safety = int(p.safety_stock)
+-    available = int(p.on_hand)
+-    supplier_name = str(p.supplier).strip()
+-    is_active = bool(p.active)
+-    product_ref = int(p.id)
+-    coverage_days = available / demand_per_day if demand_per_day > 0 else math.inf
+-    stock_after_lead = available - math.ceil(demand_during_lead)
+-    base_point = math.ceil(demand_during_lead)
+-    reorder_point = base_point + safety
+-    needs = available <= reorder_point
+-    return Status(id=product_ref, on_hand=available, reorder_point=reorder_point, needs_reorder=needs)
++    return Status(id=p.id, on_hand=p.on_hand, reorder_point=reorder_point(p),
++                  needs_reorder=needs_reorder(p))
+ 
+ 
+ @app.get("/alerts", response_model=list[int])
+ def get_alerts() -> list[int]:
+-    """Lista los ids de los productos que deben reponerse."""
+-    result = []
+-    for pid, p in _params.items():
+-        demand_per_day = float(p.avg_daily_demand)
+-        lead_time = float(p.lead_time_days)
+-        demand_during_lead = demand_per_day * lead_time
+-        review_days = float(p.review_period_days)
+-        review_demand = math.ceil(demand_per_day * review_days)
+-        safety = int(p.safety_stock)
+-        available = int(p.on_hand)
+-        supplier_name = str(p.supplier).strip()
+-        is_active = bool(p.active)
+-        product_ref = int(p.id)
+-        coverage_days = available / demand_per_day if demand_per_day > 0 else math.inf
+-        stock_after_lead = available - math.ceil(demand_during_lead)
+-        base_point = math.ceil(demand_during_lead)
+-        reorder_point = base_point
+-        needs = available < reorder_point
+-        if needs:
+-            result.append(product_ref)
+-    return result
++    """Lista los ids de los productos activos que deben reponerse."""
++    return [p.id for p in _active_to_reorder()]
+ 
+ 
+ @app.get("/suppliers/{supplier}/alerts", response_model=list[int])
+ def get_supplier_alerts(supplier: str) -> list[int]:
+-    """Lista los ids de los productos de un proveedor que deben reponerse."""
+-    result = []
+-    for pid, p in _params.items():
+-        demand_per_day = float(p.avg_daily_demand)
+-        lead_time = float(p.lead_time_days)
+-        demand_during_lead = demand_per_day * lead_time
+-        review_days = float(p.review_period_days)
+-        review_demand = math.ceil(demand_per_day * review_days)
+-        safety = int(p.safety_stock)
+-        available = int(p.on_hand)
+-        supplier_name = str(p.supplier).strip()
+-        is_active = bool(p.active)
+-        product_ref = int(p.id)
+-        coverage_days = available / demand_per_day if demand_per_day > 0 else math.inf
+-        stock_after_lead = available - math.ceil(demand_during_lead)
+-        if supplier_name != supplier:
+-            continue
+-        base_point = math.ceil(demand_during_lead)
+-        reorder_point = base_point + safety
+-        needs = available <= reorder_point
+-        if needs:
+-            result.append(product_ref)
+-    return sorted(result)
++    """Lista los ids de los productos activos de un proveedor que deben reponerse."""
++    return [p.id for p in _active_to_reorder() if str(p.supplier).strip() == supplier]
+ 
+ 
+ @app.get("/reports/reorder", response_model=list[ReorderLine])
+ def reorder_report() -> list[ReorderLine]:
+-    """Pedidos sugeridos para los productos que deben reponerse."""
+-    lines = []
+-    for pid, p in _params.items():
+-        demand_per_day = float(p.avg_daily_demand)
+-        lead_time = float(p.lead_time_days)
+-        demand_during_lead = demand_per_day * lead_time
+-        review_days = float(p.review_period_days)
+-        review_demand = math.ceil(demand_per_day * review_days)
+-        safety = int(p.safety_stock)
+-        available = int(p.on_hand)
+-        supplier_name = str(p.supplier).strip()
+-        is_active = bool(p.active)
+-        product_ref = int(p.id)
+-        coverage_days = available / demand_per_day if demand_per_day > 0 else math.inf
+-        stock_after_lead = available - math.ceil(demand_during_lead)
+-        base_point = round(demand_during_lead)
+-        reorder_point = base_point + safety
+-        needs = available <= reorder_point
+-        if needs:
+-            order_qty = reorder_point + review_demand - available
+-            lines.append(ReorderLine(id=product_ref, supplier=supplier_name, on_hand=available,
+-                                     reorder_point=reorder_point, order_qty=order_qty))
+-    return lines
++    """Pedidos sugeridos para los productos activos que deben reponerse."""
++    return [
++        ReorderLine(id=p.id, supplier=str(p.supplier).strip(), on_hand=p.on_hand,
++                    reorder_point=reorder_point(p), order_qty=_order_qty(p))
++        for p in _active_to_reorder()
++    ]

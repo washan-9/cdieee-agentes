@@ -2,6 +2,7 @@
 
 Uso: python -m eval.analyze
 """
+import json
 import sys
 from pathlib import Path
 
@@ -20,6 +21,7 @@ FIGURES = RESULTS / "figures"
 PRODUCT_METRICS = {
     "m1_pass_pct": "M1 (% pruebas ocultas)",
     "m2_cc_mean": "M2 (CC media)",
+    "m2_cc_delta_total": "M2 Δ (CC total vs base)",
     "m3_dup_pct_delta": "M3 (Δ % duplicación)",
     "m4_debt_min_delta": "M4 (Δ deuda, min)",
 }
@@ -37,6 +39,58 @@ def load() -> pd.DataFrame:
     df = df[df["rep"] >= 1]  # rep 0 = corridas de prueba del desarrollo
     df["total_tokens"] = df["input_tokens"] + df["output_tokens"]
     return df
+
+
+def load_runs(df: pd.DataFrame) -> pd.DataFrame:
+    """Datos de run.json (revisión y motivo de término) para las trayectorias del CSV."""
+    rows = []
+    for run_id in df["run_id"]:
+        path = RESULTS / "runs" / run_id / "run.json"
+        if not path.exists():
+            continue
+        run = json.loads(path.read_text(encoding="utf-8"))
+        review = run.get("review") or {}
+        rows.append({
+            "run_id": run_id, "arch": run["arch"],
+            "stop_reason": run.get("stop_reason") or "NA",
+            "reviewed": bool(review),
+            "approved": review.get("approved") if review else None,
+            "n_issues": len(review.get("issues", [])) if review else None,
+            "corrector_calls": run.get("calls_by_role", {}).get("corrector", 0),
+        })
+    return pd.DataFrame(rows)
+
+
+def review_table(df: pd.DataFrame, archs: list[str]) -> str:
+    """Revisiones (A3/A4) y motivo de término por arquitectura."""
+    runs = load_runs(df)
+    lines = ["**Revisiones y motivo de término por arquitectura**", "",
+             "| Arquitectura | Trayectorias | Revisor emitió veredicto | Aprobadas | Rechazadas (→ corrección) "
+             "| Observaciones por veredicto (mediana) | Terminó con finish/aprobación | Agotó presupuesto o tope de fase "
+             "| Abandonó herramientas |",
+             "|---|---|---|---|---|---|---|---|---|"]
+    for arch in archs:
+        r = runs[runs["arch"] == arch]
+        rev = r[r["reviewed"]]
+        has_reviewer = arch in ("A3", "A4")
+        approved = int((rev["approved"] == True).sum())  # noqa: E712
+        rejected = int((rev["approved"] == False).sum())  # noqa: E712
+        issues = f"{rev['n_issues'].median():.0f}" if len(rev) else "—"
+        lines.append(
+            f"| {arch} | {len(r)} | {f'{len(rev)}/{len(r)}' if has_reviewer else '—'} "
+            f"| {approved if has_reviewer else '—'} | {rejected if has_reviewer else '—'} | {issues if has_reviewer else '—'} "
+            f"| {r['stop_reason'].isin(['finish', 'approved']).sum()} "
+            f"| {r['stop_reason'].isin(['budget', 'phase_cap']).sum()} "
+            f"| {(r['stop_reason'] == 'no_tool_calls').sum()} |")
+    lines += ["", "_Motivo de término del último rol que escribe código. Si el revisor no llama a submit_review "
+                  "dentro de su tope de llamadas, la trayectoria termina sin veredicto._"]
+    return "\n".join(lines) + "\n"
+
+
+def per_project_m1(df: pd.DataFrame, archs: list[str]) -> str:
+    """M1 mediano por proyecto y arquitectura (para ver dónde hay diferencias)."""
+    table = per_block(df, "m1_pass_pct").reindex(columns=archs).round(1)
+    return "**M1 por proyecto y arquitectura (mediana de las repeticiones)**\n\n" + table.to_markdown() + "\n"
 
 
 def per_block(df: pd.DataFrame, metric: str) -> pd.DataFrame:
@@ -108,6 +162,7 @@ def bar(df: pd.DataFrame, metric: str, ylabel: str, filename: str, archs: list[s
     fig, ax = plt.subplots(figsize=(6, 4))
     bars = ax.bar(archs, values.values, color=COLOR, width=0.55)
     ax.bar_label(bars, fmt="%.0f", padding=3, fontsize=9)
+    ax.margins(y=0.12)
     ax.set_xlabel("Arquitectura")
     ax.set_ylabel(ylabel)
     ax.grid(axis="y", alpha=0.3)
@@ -134,6 +189,12 @@ def main() -> int:
     save_table(metricas, "tabla_metricas", "Métricas de producto por arquitectura", note)
     save_table(eficiencia, "tabla_eficiencia", "Eficiencia por arquitectura", note)
     (TABLES / "friedman.md").write_text(friedman(df, archs), encoding="utf-8")
+    (TABLES / "tabla_revisiones.md").write_text(review_table(df, archs), encoding="utf-8")
+    (TABLES / "tabla_m1_por_proyecto.md").write_text(per_project_m1(df, archs), encoding="utf-8")
+    if "m3_dup_pct_delta" in df:
+        p6 = per_block(df, "m3_dup_pct_delta").reindex(columns=archs).round(2)
+        (TABLES / "tabla_m3_por_proyecto.md").write_text(
+            "**M3 (Δ % duplicación) por proyecto y arquitectura**\n\n" + p6.to_markdown() + "\n", encoding="utf-8")
 
     boxplot(df, "m1_pass_pct", "M1: % de pruebas ocultas aprobadas", "fig_m1_boxplot.png", archs)
     boxplot(df, "m2_cc_mean", "M2: complejidad ciclomática media", "fig_m2_boxplot.png", archs)
