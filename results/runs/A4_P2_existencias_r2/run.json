@@ -1,0 +1,33 @@
+{
+  "run_id": "A4_P2_existencias_r2",
+  "arch": "A4",
+  "project": "P2_existencias",
+  "rep": 2,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "ok",
+  "error": null,
+  "stop_reason": "approved",
+  "duration_s": 60.38,
+  "llm_calls": 11,
+  "input_tokens": 42233,
+  "output_tokens": 10201,
+  "calls_by_role": {
+    "implementer": 6,
+    "reviewer": 5,
+    "corrector": 0
+  },
+  "review": {
+    "approved": true,
+    "issues": [
+      "No bloqueante: el bucle de agregación en low_stock duplica la lógica de stock_totals; podría extraerse a un helper _totals(considered) para evitar duplicación (comportamiento actual correcto).",
+      "No bloqueante: el 422 por threshold negativo se lanza manualmente; podría declararse como threshold: int = Query(10, ge=0) para obtener el formato de error estándar de FastAPI. El status 422 exigido ya se cumple."
+    ]
+  },
+  "budget_total": 30,
+  "started_at": "2026-12-06T05:17:31.457805+00:00",
+  "finished_at": "2026-12-06T05:18:31.858193+00:00"
+}

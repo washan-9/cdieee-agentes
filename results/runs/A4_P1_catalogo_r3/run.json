@@ -1,0 +1,27 @@
+{
+  "run_id": "A4_P1_catalogo_r3",
+  "arch": "A4",
+  "project": "P1_catalogo",
+  "rep": 3,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "budget_exhausted",
+  "error": null,
+  "stop_reason": "phase_cap",
+  "duration_s": 87.58,
+  "llm_calls": 20,
+  "input_tokens": 131011,
+  "output_tokens": 16884,
+  "calls_by_role": {
+    "implementer": 15,
+    "reviewer": 5,
+    "corrector": 0
+  },
+  "review": null,
+  "budget_total": 30,
+  "started_at": "2026-12-06T05:56:43.021359+00:00",
+  "finished_at": "2026-12-06T05:58:10.614618+00:00"
+}

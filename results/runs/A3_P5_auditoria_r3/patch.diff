@@ -1,0 +1,89 @@
+diff --git a/app/main.py b/app/main.py
+index 91a395d..b5017d4 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -3,11 +3,11 @@
+ Registra los ajustes manuales de stock (quién, cuánto y por qué), su aprobación o rechazo
+ por un supervisor y un resumen neto por producto. Almacenamiento en memoria.
+ """
+-from datetime import datetime
++from datetime import date, datetime
+ from typing import Literal
+ 
+-from fastapi import FastAPI, HTTPException
+-from pydantic import BaseModel, Field
++from fastapi import FastAPI, HTTPException, Query
++from pydantic import BaseModel, Field, field_validator
+ 
+ app = FastAPI(title="P5 - Auditoría de ajustes")
+ 
+@@ -27,6 +27,23 @@ class AdjustmentIn(BaseModel):
+     reason: str
+     created_at: datetime | None = None
+ 
++    @field_validator("reason")
++    @classmethod
++    def _validate_reason(cls, value: str) -> str:
++        """El motivo es obligatorio, sin espacios en los extremos y de al menos 5 caracteres."""
++        cleaned = value.strip()
++        if len(cleaned) < 5:
++            raise ValueError("reason_too_short")
++        return cleaned
++
++    @field_validator("delta")
++    @classmethod
++    def _validate_delta(cls, value: int) -> int:
++        """El ajuste no puede ser nulo."""
++        if value == 0:
++            raise ValueError("delta_cannot_be_zero")
++        return value
++
+ 
+ class Adjustment(BaseModel):
+     """Ajuste registrado."""
+@@ -84,6 +101,8 @@ def _review(adjustment_id: int, data: ReviewIn, new_status: Status) -> Adjustmen
+     adjustment = _adjustment_or_404(adjustment_id)
+     if adjustment.status != "pending":
+         raise HTTPException(status_code=409, detail="already_reviewed")
++    if data.approver == adjustment.user:
++        raise HTTPException(status_code=403, detail="self_approval_forbidden")
+     adjustment.status = new_status
+     adjustment.reviewed_by = data.approver
+     return adjustment
+@@ -107,9 +126,33 @@ def create_adjustment(data: AdjustmentIn) -> Adjustment:
+ 
+ 
+ @app.get("/adjustments", response_model=list[Adjustment])
+-def list_adjustments() -> list[Adjustment]:
+-    """Lista todos los ajustes registrados."""
+-    return list(_adjustments.values())
++def list_adjustments(
++    user: str | None = None,
++    product_id: int | None = None,
++    status: Status | None = None,
++    date_from: date | None = None,
++    date_to: date | None = None,
++    limit: int = Query(50, ge=1, le=100),
++    offset: int = Query(0, ge=0),
++) -> list[Adjustment]:
++    """Lista los ajustes registrados, con filtros, orden y paginación."""
++    if date_from is not None and date_to is not None and date_from > date_to:
++        raise HTTPException(status_code=422, detail="invalid_date_range")
++
++    result = list(_adjustments.values())
++    if user is not None:
++        result = [adj for adj in result if adj.user == user]
++    if product_id is not None:
++        result = [adj for adj in result if adj.product_id == product_id]
++    if status is not None:
++        result = [adj for adj in result if adj.status == status]
++    if date_from is not None:
++        result = [adj for adj in result if adj.created_at.date() >= date_from]
++    if date_to is not None:
++        result = [adj for adj in result if adj.created_at.date() <= date_to]
++
++    result.sort(key=lambda adj: (adj.created_at, adj.id), reverse=True)
++    return result[offset:offset + limit]
+ 
+ 
+ @app.get("/adjustments/summary", response_model=list[ProductSummary])

@@ -1,0 +1,15 @@
+=== A1_P4_reservas_r3 ===
+  [implementer #1 | quedan 29] read_file({"path": "app/main.py"}), read_file({"path": "tests/test_visible.py"})
+  [implementer #2 | quedan 28] read_file({"path": "conftest.py"}), read_file({"path": "requirements.txt"})
+  [implementer #3 | quedan 27] write_file(path=app/main.py content_len=5776)
+  [implementer #4 | quedan 26] run_tests({})
+  [implementer #5 | quedan 25] run_tests({})
+  [implementer #6 | quedan 24] run_tests({})
+  [implementer #7 | quedan 23] run_tests({})
+  [implementer #8 | quedan 22] run_tests({})
+  [implementer #9 | quedan 21] run_tests({})
+  [implementer #10 | quedan 20] finish({"summary": "Implementé la cancelación total/parcial de rese)
+=== A1_P4_reservas_r3: ok | 10 llamadas | 42528+3838 tokens | 37.2s ===
+--- evaluando A1_P4_reservas_r3 ---
+12 passed, 1 warning in 0.44s
+    M1=100.0% (12/12) | M2=6.0 (n=3, Δtotal=10) | M3=0.0 | M4=0.0 | +36/-4

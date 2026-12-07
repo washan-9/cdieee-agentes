@@ -1,0 +1,27 @@
+reason 4 chars: 422
+reason 5 chars: 201
+reason espacios: 422
+reason ausente: 422
+reason null: 422
+delta 0: 422
+reason guardado: 'merma' 201
+self approve: 403 {'detail': 'self_approval_forbidden'}
+estado tras self: pending
+self reject: 403
+otro approve: 200
+doble revision: 409
+todos: [(5, '2026-01-12T10:00:00Z'), (4, '2026-01-12T10:00:00'), (3, '2026-01-11T10:00:00'), (2, '2026-01-11T10:00:00'), (1, '2026-01-10T10:00:00')]
+user=ana: [5, 4, 3, 1]
+product=2: [3, 2]
+status=approved: [1]
+rango incl: [3, 2]
+combo: [5, 4, 1]
+rango invertido: 422
+fecha mala: 422
+limit 2: [5, 4]
+offset 2: [3, 2]
+limit 0: 422
+limit 101: 422
+offset -1: 422
+status invalido: 422
+summary: [{'product_id': 1, 'net_delta': -2, 'approved_count': 1}]

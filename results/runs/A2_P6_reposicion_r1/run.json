@@ -1,0 +1,27 @@
+{
+  "run_id": "A2_P6_reposicion_r1",
+  "arch": "A2",
+  "project": "P6_reposicion",
+  "rep": 1,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "budget_exhausted",
+  "error": null,
+  "stop_reason": "budget",
+  "duration_s": 138.18,
+  "llm_calls": 30,
+  "input_tokens": 412491,
+  "output_tokens": 27980,
+  "calls_by_role": {
+    "implementer": 30,
+    "reviewer": 0,
+    "corrector": 0
+  },
+  "review": null,
+  "budget_total": 30,
+  "started_at": "2026-12-06T05:30:17.920143+00:00",
+  "finished_at": "2026-12-06T05:32:36.119888+00:00"
+}

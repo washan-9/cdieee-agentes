@@ -1,0 +1,27 @@
+{
+  "run_id": "A2_P5_auditoria_r3",
+  "arch": "A2",
+  "project": "P5_auditoria",
+  "rep": 3,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "budget_exhausted",
+  "error": null,
+  "stop_reason": "budget",
+  "duration_s": 143.88,
+  "llm_calls": 30,
+  "input_tokens": 334909,
+  "output_tokens": 27751,
+  "calls_by_role": {
+    "implementer": 30,
+    "reviewer": 0,
+    "corrector": 0
+  },
+  "review": null,
+  "budget_total": 30,
+  "started_at": "2026-12-06T05:41:14.435525+00:00",
+  "finished_at": "2026-12-06T05:43:38.336712+00:00"
+}

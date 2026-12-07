@@ -1,0 +1,33 @@
+{
+  "run_id": "A4_P4_reservas_r2",
+  "arch": "A4",
+  "project": "P4_reservas",
+  "rep": 2,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "ok",
+  "error": null,
+  "stop_reason": "approved",
+  "duration_s": 93.81,
+  "llm_calls": 13,
+  "input_tokens": 50246,
+  "output_tokens": 8534,
+  "calls_by_role": {
+    "implementer": 9,
+    "reviewer": 4,
+    "corrector": 0
+  },
+  "review": {
+    "approved": true,
+    "issues": [
+      "Menor (no bloqueante): no se agregan pruebas para el comportamiento nuevo (cancelación total/parcial, 409 de already_cancelled/already_confirmed/reservation_cancelled, 422 de quantity inválida y filtro status). Sería recomendable añadirlas a tests/ para cubrir los criterios 2-6.",
+      "Menor (no bloqueante): en DELETE /reservations/{id}?quantity=0 (o negativo) sobre un id inexistente, la validación de FastAPI (ge=1) responde 422 antes de llegar al 404 de la reserva. La tarea no define la precedencia, pero conviene confirmarlo con el equipo si se espera 404 primero."
+    ]
+  },
+  "budget_total": 30,
+  "started_at": "2026-12-06T06:00:47.280860+00:00",
+  "finished_at": "2026-12-06T06:02:21.109037+00:00"
+}

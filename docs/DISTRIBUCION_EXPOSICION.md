@@ -1,8 +1,10 @@
-# Distribución del equipo: exposición, PPT y video
+# Distribución del equipo: video-presentación del paper
 
 **Paper:** *Evaluación experimental de cuatro arquitecturas de agentes de IA en el mantenimiento de seis proyectos REST de inventarios*
 **Equipo:** Santiago · Piero · Angelo · Jeremy · Diego
 **Fuente del paper:** `docs/paper/Paper_IEEE_final.pdf` (todas las rutas de este documento son del repositorio)
+
+**Formato del entregable:** un solo video de **10 minutos** en el que los 5 presentan el paper, **2 minutos cada uno**. La base es la PPT del paper (unos 9 de los 10 min). En cuatro momentos se intercala un **clip corto del proyecto corriendo en la terminal** (10–20 s cada uno, alrededor de 1 min en total), que se inserta dentro de la diapositiva correspondiente y se narra encima. Diego graba todos los clips (sección 6).
 
 ---
 
@@ -35,15 +37,15 @@ Fueron **72 ejecuciones** (4 arquitecturas × 6 proyectos × 3 repeticiones), to
 
 ## 2. Reparto general
 
-| Integrante | Bloque del paper que expone | Slides |
-|---|---|---|
-| **Santiago** | Introducción, problema, pregunta, objetivos e hipótesis | 1–3 |
-| **Piero** | Marco teórico y sílabo: ISO 25010, McCabe, SQALE, Fagan, 14764 | 4–5 |
-| **Angelo** | Metodología: proyectos, arquitecturas, pruebas ocultas, métricas y flujo | 6–9 |
-| **Jeremy** | Resultados: tablas, gráficos, Friedman y revisiones | 10–12 |
-| **Diego** | Discusión, conclusiones y demo | 13–16 |
+| Integrante | Bloque del paper que expone | Slides | Clip de terminal en su parte |
+|---|---|---|---|
+| **Santiago** | Introducción, problema, pregunta, objetivos e hipótesis | 1–3 | — |
+| **Piero** | Marco teórico y sílabo: ISO 25010, McCabe, SQALE, Fagan, 14764 | 4–5 | — |
+| **Angelo** | Metodología: proyectos, arquitecturas, pruebas ocultas, métricas y flujo | 6–9 | **Clip 1** (slide 7): validación de los 6 proyectos |
+| **Jeremy** | Resultados: tablas, gráficos, Friedman y revisiones | 10–12 | **Clip 2** (slide 10): 12 pruebas ocultas pasando · **Clip 3** (slide 11): análisis estadístico |
+| **Diego** | Discusión, conclusiones y demo | 13–16 | **Clip 4** (slide 14): un agente A4 trabajando |
 
-> **Duración sugerida (ajustar a lo que pida el profesor):** exposición de 10 min (2 min por persona) y video de 6 a 8 min. El orden de la exposición es el mismo de la tabla.
+> **Duración:** 10 min en total, **2 min por persona**, en el orden de la tabla. Cada clip se narra encima (voz en off), así que su tiempo está **dentro** de los 2 min de quien expone.
 
 ---
 
@@ -89,6 +91,7 @@ Fueron **72 ejecuciones** (4 arquitecturas × 6 proyectos × 3 repeticiones), to
 - **Configuración.** Mismo modelo, temperatura 0, 30 llamadas, orden aleatorio con semilla y 3 repeticiones.
 - **Gestión de la configuración.** Cada ejecución trabaja en su propio repositorio git y se guardan el diff, el log de cada llamada y el código final. Es reproducible.
 - **Análisis.** Mediana por proyecto, prueba de Friedman y W de Kendall (con n = 6 bloques).
+- **Su clip (Clip 1):** `check_projects.py` muestra que en cada proyecto el código base **falla** casi todas las pruebas ocultas (1–4 de 12) y la solución de referencia las pasa todas. Es la prueba de que el "examen" es real y discrimina.
 
 **Preguntas probables:**
 - *¿Por qué ocultar las pruebas?* Para que el agente no "estudie para el examen" (sobreajuste). Solo usa las visibles como retroalimentación.
@@ -111,6 +114,7 @@ Fueron **72 ejecuciones** (4 arquitecturas × 6 proyectos × 3 repeticiones), to
 - **Deuda técnica.** SonarQube no encontró deuda en ningún parche.
 - **Quality gate propio** (M1 = 100 %, sin duplicación nueva y sin deuda nueva): lo pasan los 72 de 72.
 - **Revisores.** Dieron veredicto en 18 de 36 ejecuciones y aprobaron 17. Sus 39 observaciones se reparten así: 15 sobre códigos HTTP, 8 de diseño, 8 de robustez, 3 de artefactos, 3 de pruebas faltantes y 2 de estilo. **Ninguna era un defecto funcional.**
+- **Sus clips:** Clip 2, las 12 pruebas ocultas en verde sobre el código que dejó un agente en P6, y Clip 3, `eval.analyze` resumiendo las 72 ejecuciones (de ahí salen los números de la tabla de arriba) y la tabla de Friedman con p = 0,006 en tokens.
 
 **Preguntas probables:**
 - *¿Qué significa W = 0,81?* Que el efecto es grande: el orden de las arquitecturas por tiempo es muy consistente entre proyectos.
@@ -138,19 +142,21 @@ Fueron **72 ejecuciones** (4 arquitecturas × 6 proyectos × 3 repeticiones), to
   - Varios modelos.
   - Un revisor con otro modelo.
 
-**Demo (unos 20 s dentro de sus 2 min):** un clip acelerado grabado antes (escenario A de la sección 7); en vivo no da el tiempo.
+**Demo (unos 20 s dentro de sus 2 min):** el Clip 4, ya grabado (sección 6). Además graba los clips 1–3 y se los pasa a Angelo y Jeremy.
 
 ---
 
-## 4. Guion de la exposición: qué se muestra y qué se dice
+## 4. Guion del video: qué se muestra y qué se dice
 
 Texto para decir en voz alta, slide por slide. No hace falta memorizarlo palabra por palabra, pero sí respetar las ideas y los números. **Cada bloque dura 2 minutos** (unos 250 palabras a ritmo normal); la columna *Tiempo* indica cuánto dedicar a cada slide. Ensayar con cronómetro.
+
+Las filas marcadas con ▶ llevan un **clip de terminal** dentro de la slide: el clip se reproduce mientras se dice el texto (voz en off), no se espera a que termine para hablar.
 
 ### 4.1 Santiago (slides 1–3)
 
 | Slide | Tiempo | Qué se muestra | Qué se dice |
 |---|---|---|---|
-| 1 | 0:15 | Título "Más agentes, ¿mejor código?", los 5 nombres, el curso y el logo de la UNMSM | "Buenos días. Somos Santiago, Piero, Angelo, Jeremy y Diego, y les vamos a presentar nuestro trabajo: una evaluación experimental de cuatro arquitecturas de agentes de inteligencia artificial en el mantenimiento de software." |
+| 1 | 0:15 | Título "Más agentes, ¿mejor código?", los 5 nombres, el curso, el logo de la UNMSM y, a un lado, la primera página del paper (`docs/capturas/paper_portada.png`) | "Buenos días. Somos Santiago, Piero, Angelo, Jeremy y Diego, y les vamos a presentar nuestro trabajo: una evaluación experimental de cuatro arquitecturas de agentes de inteligencia artificial en el mantenimiento de software." |
 | 2 | 0:50 | "Los agentes de IA ya programan solos", con un ícono de robot y una terminal (o el recorte del log de un agente) | "Hoy existen agentes de IA que no solo sugieren código: abren el repositorio, leen archivos, escriben cambios y ejecutan las pruebas por sí solos. Trabajos como SWE-agent, MetaGPT o ChatDev proponen además poner varios agentes en equipo: uno programa, otro revisa y otro corrige, igual que un equipo humano. Pero aquí aparece la pregunta que motivó este trabajo: ¿poner más agentes realmente mejora la calidad del software, o solo hace que el proceso cueste más? Si una empresa va a adoptar esto, necesita saberlo." |
 | 3 | 0:45 | La pregunta en una línea y tres tarjetas de colores: H1, H2 y H3 | "Nuestra pregunta fue: ¿cómo varían la corrección funcional, la complejidad, la duplicación y la deuda técnica entre cuatro arquitecturas de agentes? De ahí salen tres hipótesis. H1: el porcentaje de pruebas aprobadas cambia según la arquitectura. H2: al menos una métrica de mantenibilidad cambia. H3: el tiempo o el costo en tokens cambia. Es importante aclarar que no partimos asumiendo que más agentes sea mejor: queríamos medirlo. Piero les explica la base teórica." |
 
@@ -166,24 +172,24 @@ Texto para decir en voz alta, slide por slide. No hace falta memorizarlo palabra
 | Slide | Tiempo | Qué se muestra | Qué se dice |
 |---|---|---|---|
 | 6 | 0:25 | Seis tarjetas P1–P6, cada una con su tarea en pocas palabras y la etiqueta correctivo o perfectivo | "Construimos seis APIs de inventarios en Python con FastAPI. Cada una tiene una tarea de mantenimiento escrita como historia de usuario, con cinco o seis criterios de aceptación. Por ejemplo: impedir que el stock quede negativo, o eliminar un cálculo duplicado." |
-| 7 | 0:35 | "El agente nunca ve el examen", con la captura de las 12 pruebas ocultas pasando (`cap5_pruebas_ocultas.png`) | "Para evaluar usamos 12 pruebas ocultas por proyecto. El agente se guía con pruebas visibles, pero lo evaluamos con un examen que nunca vio. Las diseñamos con particiones de equivalencia y valores límite, como un precio igual a cero o negativo. Cada criterio tiene al menos una prueba asociada y cubren entre el 90 y el 98 % del código." |
-| 8 | 0:35 | Flujo de evaluación (`fig_pipeline.png`) y debajo: "72 ejecuciones · mismo modelo · temperatura 0 · 30 llamadas" | "Todas las arquitecturas tuvieron las mismas reglas: el mismo modelo, temperatura cero y un límite de 30 llamadas. En total, 72 ejecuciones. Cada una trabaja en su propia copia con git; luego corremos las pruebas ocultas, medimos complejidad con Radon y duplicación y deuda con SonarQube, y analizamos con la prueba de Friedman." |
-| 9 | 0:25 | Flecha "v1 → v2": "v1: todo 100 % (efecto techo)" → "v2: más grande y difícil · 5 modelos probados" | "Antes de medir, calibramos. La primera versión era tan fácil que todo salía 100 %, así que hicimos los proyectos más difíciles y probamos cinco modelos. Jeremy les muestra los resultados." |
+| 7 ▶ | 0:45 | "El agente nunca ve el examen". **Clip 1** (15 s): `check_projects.py` validando los 6 proyectos, con la columna "ocultas base 1/12 … referencia 17/17" y el final "6/6 [ok]" | "Para evaluar usamos 12 pruebas ocultas por proyecto. El agente se guía con pruebas visibles, pero lo evaluamos con un examen que nunca vio. Las diseñamos con particiones de equivalencia y valores límite, como un precio igual a cero o negativo, y cubren entre el 90 y el 98 % del código. Aquí lo verificamos en la terminal: el código original falla casi todo el examen, entre una y cuatro de doce, y la solución de referencia lo pasa completo. O sea, el examen sí mide si la tarea se resolvió." |
+| 8 | 0:30 | Flujo de evaluación (`fig_pipeline.png`) y debajo: "72 ejecuciones · mismo modelo · temperatura 0 · 30 llamadas" | "Todas las arquitecturas tuvieron las mismas reglas: el mismo modelo, temperatura cero y un límite de 30 llamadas. En total, 72 ejecuciones. Cada una trabaja en su propia copia con git; luego corremos las pruebas ocultas, medimos complejidad con Radon y duplicación y deuda con SonarQube, y analizamos con la prueba de Friedman." |
+| 9 | 0:20 | Flecha "v1 → v2": "v1: todo 100 % (efecto techo)" → "v2: más grande y difícil · 5 modelos probados" | "Antes de medir, calibramos. La primera versión era tan fácil que todo salía 100 %, así que hicimos los proyectos más difíciles y probamos cinco modelos. Jeremy les muestra los resultados." |
 
 ### 4.4 Jeremy (slides 10–12)
 
 | Slide | Tiempo | Qué se muestra | Qué se dice |
 |---|---|---|---|
-| 10 | 0:35 | "Todas aprueban el 100 %", con los diagramas de caja de M1 y M2 (`fig_m1_boxplot.png`, `fig_m2_boxplot.png`) | "Primer resultado: las cuatro arquitecturas aprobaron el 100 % de las pruebas ocultas en las 72 ejecuciones. En complejidad no hubo diferencias: Friedman dio p igual a 0,57. En el proyecto de reposición todas bajaron la duplicación de 29 % a 0 %, y SonarQube no encontró deuda en ningún parche. En calidad, empataron." |
-| 11 | 0:45 | "La autorrevisión cuesta 6 veces más", con el gráfico de tokens (`fig_tokens_bar.png`) y la barra de A2 en rojo | "Donde sí hubo diferencias fue en el costo. Un agente solo gastó una mediana de 51 mil tokens. La autorrevisión gastó 301 mil: casi seis veces más. La revisión por pares gastó 54 mil, casi lo mismo que el agente solo. En tiempo, igual: A2 tardó 131 segundos frente a 26. Estas diferencias sí son significativas y con un efecto grande." |
-| 12 | 0:40 | "Los revisores no encontraron defectos", con barras horizontales por tipo de observación: códigos HTTP 15, diseño 8, robustez 8, artefactos 3, pruebas faltantes 3, estilo 2 | "¿Y los revisores? Solo la mitad llegó a dar veredicto, y aprobaron 17 de 18 parches. Clasificamos sus 39 observaciones: casi todas eran sobre códigos HTTP, diseño o casos no especificados. Ninguna era un defecto real. El único rechazo fue por archivos temporales. Diego les explica qué significa esto." |
+| 10 ▶ | 0:40 | "Todas aprueban el 100 %". Primero el **Clip 2** (12 s): las 12 pruebas ocultas en verde y "12 passed" sobre el código de un agente; luego los diagramas de caja de M1 y M2 (`fig_m1_boxplot.png`, `fig_m2_boxplot.png`) | "Así se ve la evaluación de un parche: corremos el examen oculto sobre el código que dejó el agente y pasan las doce pruebas. Y eso pasó siempre: las cuatro arquitecturas aprobaron el 100 % de las pruebas ocultas en las 72 ejecuciones. En complejidad no hubo diferencias: Friedman dio p igual a 0,57. En el proyecto de reposición todas bajaron la duplicación de 29 % a 0 %, y SonarQube no encontró deuda en ningún parche. En calidad, empataron." |
+| 11 ▶ | 0:45 | "La autorrevisión cuesta 6 veces más". Primero el **Clip 3** (15 s): `eval.analyze` resumiendo las 72 ejecuciones y la tabla de Friedman con p = 0,006; luego el gráfico de tokens (`fig_tokens_bar.png`) con la barra de A2 en rojo | "Este es nuestro script de análisis procesando las 72 ejecuciones. Donde sí hubo diferencias fue en el costo. Un agente solo gastó una mediana de 51 mil tokens. La autorrevisión gastó 301 mil: casi seis veces más. La revisión por pares gastó 54 mil, casi lo mismo que el agente solo. En tiempo, igual: A2 tardó 131 segundos frente a 26. Estas diferencias sí son significativas y con un efecto grande." |
+| 12 | 0:35 | "Los revisores no encontraron defectos", con barras horizontales por tipo de observación: códigos HTTP 15, diseño 8, robustez 8, artefactos 3, pruebas faltantes 3, estilo 2 | "¿Y los revisores? Solo la mitad llegó a dar veredicto, y aprobaron 17 de 18 parches. Clasificamos sus 39 observaciones: casi todas eran sobre códigos HTTP, diseño o casos no especificados. Ninguna era un defecto real. El único rechazo fue por archivos temporales. Diego les explica qué significa esto." |
 
 ### 4.5 Diego (slides 13–16)
 
 | Slide | Tiempo | Qué se muestra | Qué se dice |
 |---|---|---|---|
 | 13 | 0:30 | "¿Por qué A2 es tan cara?", con un diagrama de bola de nieve: cada llamada arrastra todo el historial anterior; al lado, A3 con un contexto corto | "¿Por qué la autorrevisión es tan cara? Porque revisa en la misma conversación: cada llamada reenvía todo el historial, que crece como una bola de nieve, y el agente entra en un bucle hasta agotar el presupuesto. El revisor de A3, en cambio, empieza con un contexto corto, por eso es barato." |
-| 14 | 0:20 | Clip de la demo acelerado (unos 20 s): el agente escribe, el revisor revisa y las pruebas ocultas pasan | "Así se ve una ejecución real: el agente escribe el cambio, el revisor lo revisa y al final las 12 pruebas ocultas pasan." |
+| 14 ▶ | 0:20 | **Clip 4** acelerado (unos 20 s): el implementador lee, escribe y prueba; el revisor revisa; al final "M1=100.0% (12/12)" | "Así se ve una ejecución real: el agente escribe el cambio, el revisor lo revisa y al final las 12 pruebas ocultas pasan." |
 | 15 | 0:40 | "Recomendaciones para empresas", con tres íconos de check | "¿Qué recomendamos? Primero, empezar con un solo agente: en tareas acotadas ya alcanza el máximo. Segundo, invertir en pruebas y requisitos claros: un criterio explícito eliminó la duplicación mejor que cualquier revisor. Tercero, usar revisores solo si un agente falla, y evitar la autorrevisión. Y es accesible: los 72 experimentos costaron un dólar." |
 | 16 | 0:30 | "Limitaciones y lo que sigue": proyectos pequeños · 1 modelo · → repositorios reales de GitHub; al final, "Más agentes ≠ más calidad" | "Como limitaciones: proyectos pequeños, un solo modelo, y, como decía Dijkstra, pasar las pruebas no demuestra que no haya defectos. Como siguiente paso proponemos repetirlo con repositorios reales de GitHub. Conclusión: más agentes no significa más calidad, pero sí más costo. Muchas gracias." |
 
@@ -208,99 +214,114 @@ Texto para decir en voz alta, slide por slide. No hace falta memorizarlo palabra
 
 | # | Expone | Título | Contenido en la slide | Imagen o recurso | Nota del orador |
 |---|---|---|---|---|---|
-| 1 | Santiago | *Más agentes, ¿mejor código?* (subtítulo: el título del paper) | Nombres de los 5 integrantes, curso, UNMSM | Logo UNMSM | Presentar al equipo en 10 s. |
+| 1 | Santiago | *Más agentes, ¿mejor código?* (subtítulo: el título del paper) | Nombres de los 5 integrantes, curso, UNMSM | Logo UNMSM y la portada del paper (`docs/capturas/paper_portada.png`) | Presentar al equipo en 10 s. |
 | 2 | Santiago | **Los agentes de IA ya programan solos** | • Leen, editan y prueban código • La tendencia: equipos de agentes • ¿Mejora la calidad o solo el costo? | Ícono de robot y terminal (o captura `docs/capturas/cap3_trayectoria.png` recortada) | Gancho: "¿pondrías 3 agentes si con 1 basta?" |
 | 3 | Santiago | **Nuestra pregunta y 3 hipótesis** | Pregunta en 1 línea; H1 corrección, H2 mantenibilidad, H3 costo | Tres tarjetas de colores | Aclarar que no se asumió que más agentes fuera mejor. |
 | 4 | Piero | **Calidad externa e interna (ISO 25010)** | Tabla mini: M1 → corrección funcional; M2–M4 → mantenibilidad | Tabla I del paper redibujada | Externa = se ve ejecutando; interna = se ve en el código. |
 | 5 | Piero | **Cada arquitectura imita una revisión clásica** | A2 = autorrevisión · A3 = revisión por pares · A4 = inspección de Fagan | `results/figures/fig_arquitecturas.png` | Punto fuerte del sílabo: Fagan 1976 con roles separados. |
 | 6 | Angelo | **6 APIs de inventarios, 1 tarea cada una** | Tarjetas P1–P6 con su tarea en 4 palabras y si es correctivo o perfectivo | Tabla II del paper en tarjetas | Mencionar los 137–187 líneas y las 12 pruebas ocultas. |
-| 7 | Angelo | **El agente nunca ve el examen** | • 12 pruebas ocultas por proyecto • Particiones y valores límite • Cobertura del 90–98 % | Captura `docs/capturas/cap5_pruebas_ocultas.png` | Ejemplo: precio = 0 y precio = −1 (valor límite). |
+| 7 | Angelo | **El agente nunca ve el examen** | • 12 pruebas ocultas por proyecto • Particiones y valores límite • Cobertura del 90–98 % | ▶ **Clip 1** a la derecha (respaldo: `docs/capturas/cap2_check_projects.png`) | Ejemplo: precio = 0 y precio = −1 (valor límite). |
 | 8 | Angelo | **Mismas reglas para todos** | 72 ejecuciones · mismo modelo · temperatura 0 · 30 llamadas | `results/figures/fig_pipeline.png` | Explicar el flujo de izquierda a derecha. |
 | 9 | Angelo | **El piloto nos obligó a subir la dificultad** | v1: todo 100 % (efecto techo) → v2 más grande · 5 modelos probados | Flecha "v1 → v2" | Muestra rigor: se calibró antes de medir. |
-| 10 | Jeremy | **Todas aprueban el 100 %** | M1 = 100 % en las 72 · complejidad igual (p = 0,57) | `results/figures/fig_m1_boxplot.png` y `fig_m2_boxplot.png` | Resultado nulo, pero válido. |
-| 11 | Jeremy | **La autorrevisión cuesta 6 veces más** | 51k · **301k** · 54k · 85k tokens · p = 0,006 | `results/figures/fig_tokens_bar.png` con la barra A2 resaltada en rojo | **Es el slide estrella.** Hacer una pausa aquí. |
+| 10 | Jeremy | **Todas aprueban el 100 %** | M1 = 100 % en las 72 · complejidad igual (p = 0,57) | ▶ **Clip 2** (respaldo: `docs/capturas/cap5_pruebas_ocultas.png`) y luego `fig_m1_boxplot.png` y `fig_m2_boxplot.png` (animación "aparecer") | Resultado nulo, pero válido. |
+| 11 | Jeremy | **La autorrevisión cuesta 6 veces más** | 51k · **301k** · 54k · 85k tokens · p = 0,006 | ▶ **Clip 3** (respaldo: `docs/capturas/cap8_analyze.png`) y luego `fig_tokens_bar.png` con la barra A2 resaltada en rojo | **Es el slide estrella.** Hacer una pausa aquí. |
 | 12 | Jeremy | **Los revisores no encontraron defectos** | 18/36 dieron veredicto · 17 aprobaron · 0 defectos reales | Tabla VIII como gráfico de barras horizontal (15, 8, 8, 3, 3, 2) | "Revisaban, pero no encontraban nada que arreglar." |
 | 13 | Diego | **¿Por qué A2 es tan cara?** | Misma conversación → todo el historial se reenvía → bucle | Diagrama: bola de nieve de contexto | Comparar con A3: contexto nuevo y corto, barato. |
-| 14 | Diego | **Demo: un agente trabajando** | (sin texto) | Clip acelerado de la escena 3 (unos 20 s) | Ver la sección 7. |
+| 14 | Diego | **Demo: un agente trabajando** | (sin texto) | ▶ **Clip 4** a pantalla completa (respaldo: `docs/capturas/cap3_trayectoria.png`) | Ver la sección 6. |
 | 15 | Diego | **Recomendaciones para empresas** | • Empieza con 1 agente • Invierte en pruebas de aceptación • Revisor solo si 1 agente falla | Íconos de check | Mencionar que todo costó alrededor de US$ 1. |
 | 16 | Diego | **Limitaciones y lo que sigue** | Proyectos pequeños · 1 modelo · → repositorios reales de GitHub | — | Cerrar: "Más agentes no es más calidad." Preguntas. |
+
+**Cómo insertar los clips:** en PowerPoint, *Insertar → Vídeo → Este dispositivo*, con **Reproducir automáticamente** y sin sonido. El clip ocupa la mitad derecha de la slide (o toda la slide en la 14) y el título queda visible. Si un clip falla, se usa la captura de respaldo indicada.
 
 **Slides de respaldo** (al final, por si preguntan): la Tabla VI de Friedman completa, la Tabla III de configuración, la matriz de trazabilidad de un proyecto (`docs/paper/trazabilidad_y_pruebas.md`) y el dashboard de SonarQube de P6.
 
 ---
 
-## 6. Guion del video
+## 6. Clips del proyecto corriendo (los graba Diego)
 
-**Formato:** de 6 a 8 min, en 1080p. Cada escena la narra quien expone ese bloque. En la terminal, usar una fuente de 18 pt o más y tema oscuro.
+Son 4 clips cortos de terminal que se insertan dentro de las slides. Se graban una vez, se aceleran si hace falta y se recortan a la duración indicada.
 
-| Escena | Duración | Narra | Qué se ve | Cómo grabarlo |
+**Antes de grabar:**
+- Terminal a pantalla completa, tema oscuro, fuente de 18 pt o más, y la ventana limpia (`clear` antes de cada toma).
+- Entorno activo: `source .venv/bin/activate` (y para el Clip 4, `.env` con la API key y Docker con SonarQube encendido).
+- Grabar con OBS o con la grabadora de Windows (Win+Alt+R). Exportar en 1080p, **sin audio** (la voz la pone quien expone).
+
+### 6.1 Resumen
+
+| Clip | Slide | Expone | Duración final | Qué tiene que verse sí o sí |
 |---|---|---|---|---|
-| 1. Gancho | 0:20 | Santiago | Texto animado: "¿3 agentes programan mejor que 1?" | Edición (Canva o CapCut) |
-| 2. El problema y las 4 arquitecturas | 0:50 | Santiago y Piero | Diagrama de las arquitecturas, apareciendo una por una | `results/figures/fig_arquitecturas.png` animado por partes |
-| 3. **Un agente trabajando en vivo** | 1:00 | Angelo | La terminal muestra cómo el implementador lee, escribe y prueba, luego el revisor revisa | Ver la sección 7, escenario A. Acelerar ×2 las partes lentas. |
-| 4. **El examen oculto** | 0:40 | Angelo | Las 12 pruebas ocultas pasando una por una | `docs/capturas/cap5_pruebas_ocultas.png`, o ejecutar la evaluación (sección 7) |
-| 5. **SonarQube: duplicación de 29 % a 0 %** | 0:40 | Jeremy | El dashboard del proyecto base P6 (29,1 % duplicado) y luego el de un parche (0 %) | Ver la sección 7, escenario B |
-| 6. Resultados | 1:20 | Jeremy | Gráfico de tokens con A2 creciendo, luego el de tiempo | `results/figures/fig_tokens_bar.png`, `fig_tiempo_bar.png` |
-| 7. **El revisor que rechaza** | 0:40 | Diego | Log de A4: el revisor rechaza y el corrector arregla | `docs/capturas/cap3_trayectoria.png` con zoom a la línea `submit_review(approved: false)` |
-| 8. Conclusiones | 1:00 | Diego | Las 3 recomendaciones en pantalla | Edición |
-| 9. Cierre | 0:20 | Todos | Nombres, repositorio y "Más agentes ≠ más calidad" | Edición |
+| 1 | 7 | Angelo | 15 s | La tabla de los 6 proyectos: "ocultas base 1/12 … referencia 17/17" y "Resultado: 6/6 [ok]" |
+| 2 | 10 | Jeremy | 12 s | Las 12 pruebas ocultas en `PASSED` y la línea final "12 passed" |
+| 3 | 11 | Jeremy | 15 s | La tabla de tokens (A2 ≈ 272 mil de entrada frente a 47 mil de A1) y la tabla de Friedman con "Tokens totales … 0.006" |
+| 4 | 14 | Diego | 20 s | `[implementer #…]` con `read_file`, `write_file`, `run_tests`; luego `[reviewer #…]`; al final "M1=100.0% (12/12)" |
 
-### 6.1 Narración del video
-
-| Escena | Qué se ve | Qué se dice |
-|---|---|---|
-| 1 | Texto animado: "¿3 agentes programan mejor que 1?" | "Los agentes de IA ya escriben código solos. Y la tendencia es ponerlos en equipo. Pero ¿tres agentes programan mejor que uno?" |
-| 2 | Las 4 arquitecturas apareciendo una por una | "Comparamos cuatro formas de organizarlos: un agente solo; un agente que se autorrevisa; un programador con un revisor; y un equipo de programador, revisor y corrector, como una inspección de Fagan." |
-| 3 | Terminal: el agente lee, escribe y corre pruebas; luego entra el revisor | "Así trabaja un agente: lee el código, escribe el cambio y ejecuta las pruebas. Luego un revisor independiente, que no puede editar, revisa el cambio y da su veredicto." |
-| 4 | Las 12 pruebas ocultas pasando | "Para evaluarlos usamos 12 pruebas ocultas por proyecto, diseñadas con valores límite y particiones de equivalencia. El agente nunca las ve: es un examen sorpresa." |
-| 5 | SonarQube: la base de P6 con 29,1 % de duplicación y luego el parche con 0 % | "Con SonarQube medimos la calidad interna. En este proyecto el código base tenía un 29 % de líneas duplicadas. Después del agente: cero." |
-| 6 | Gráfico de tokens con la barra de A2 creciendo en rojo; luego el de tiempo | "En 72 ejecuciones, las cuatro arquitecturas aprobaron el 100 % de las pruebas. Pero el costo fue muy distinto: la autorrevisión gastó casi seis veces más tokens que un agente solo, y tardó cinco veces más." |
-| 7 | Log de A4 con zoom en `submit_review(approved: false)` | "¿Y los revisores? Aprobaron 17 de 18 parches. Este es el único rechazo: y fue por archivos temporales, no por un error real." |
-| 8 | Las 3 recomendaciones en pantalla | "Nuestra recomendación: empezar con un solo agente, invertir en buenas pruebas de aceptación, y usar revisores solo cuando un agente solo no alcance." |
-| 9 | Nombres del equipo, repositorio y la frase final | "Más agentes no significa más calidad. Evaluación experimental de arquitecturas de agentes de IA, Calidad de Software, UNMSM." |
-
----
-
-## 7. Cómo grabar las demos
-
-Requisitos: el entorno `.venv` activo, `.env` con la API key y Docker con SonarQube encendido.
-
-### Escenario A: un agente trabajando en vivo (escena 3 y slide 14)
+### 6.2 Clip 1: el examen es real (slide 7, Angelo)
 
 ```bash
-source .venv/bin/activate
+clear
+python scripts/check_projects.py
+```
+
+- Tarda unos 35 s: acelerar ×2 o ×3 y dejar quieta la tabla final 3–4 s.
+- No llama a la IA ni cuesta nada.
+- Se ve que el código original de cada proyecto pasa sus pruebas visibles pero **falla las ocultas** (1–4 de 12), y la solución de referencia las pasa todas.
+
+### 6.3 Clip 2: las 12 pruebas ocultas pasando (slide 10, Jeremy)
+
+Corre el examen oculto sobre el código final que dejó el agente A1 en P6 (corrida oficial, ya está en el repo). Se hace en una carpeta temporal para no mezclar las pruebas ocultas con nada:
+
+```bash
+DEMO=$(mktemp -d)
+cp -r results/runs/A1_P6_reposicion_r1/final/. "$DEMO"
+cp -r projects/P6_reposicion/hidden_tests "$DEMO"/
+cd "$DEMO" && clear
+python -m pytest hidden_tests -v -p no:warnings -p no:cacheprovider
+cd -
+```
+
+- Tarda menos de 1 s: no hace falta acelerar. Dejar la pantalla quieta 3 s al final en "12 passed".
+- No llama a la IA ni cuesta nada.
+
+### 6.4 Clip 3: el análisis de las 72 ejecuciones (slide 11, Jeremy)
+
+```bash
+clear
+python -m eval.analyze
+cat results/tables/friedman.md
+git status --short   # debe salir vacío: el análisis no cambia nada versionado
+```
+
+- Tarda unos segundos. Hacer zoom o pausa sobre la fila de **A2** en la tabla de tokens y sobre la fila **"Tokens totales … 0.006"** de Friedman.
+- No llama a la IA ni cuesta nada.
+
+### 6.5 Clip 4: un agente trabajando (slide 14, Diego), **ya grabado**
+
+```bash
+clear
 python -m agents.run --arch A4 --project P6_reposicion --rep 0
 python -m eval.evaluate results/runs/A4_P6_reposicion_r0
+git checkout results/results.csv   # al terminar, para no subir la fila de la demo
 ```
 
 - Usar **`--rep 0` siempre**: el análisis ignora la repetición 0, así que la demo no contamina los resultados oficiales.
-- Cuesta unos centavos y tarda alrededor de 1 min.
-- **Después de grabar, ejecutar `git checkout results/results.csv`** para no subir la fila de la demo.
-- El resultado puede variar un poco respecto del paper. Si en la toma no sale un rechazo del revisor, usar el log real de la corrida oficial: `results/logs/A4_P2_existencias_r3.log`.
+- Cuesta unos centavos y tarda alrededor de 1 min: acelerar a unos 20 s.
+- **Plan B:** si se quiere mostrar un rechazo del revisor, usar el log real de la corrida oficial, `results/logs/A4_P2_existencias_r3.log` (captura en `docs/capturas/cap3_trayectoria.png`, con la línea `submit_review({"approved": false…` en rojo).
 
-### Escenario B: SonarQube (escena 5)
+### 6.6 Opcional: SonarQube en el navegador (slide 10, como respaldo)
 
-- Abrir `http://localhost:9000` e iniciar sesión.
+Si sobra tiempo o el profesor pregunta por la calidad interna:
 - Base de P6, con 29,1 % de duplicación: `http://localhost:9000/component_measures?id=base_P6_reposicion&metric=duplicated_lines_density`
 - Parche de A1, con 0 %: `http://localhost:9000/component_measures?id=A1_P6_reposicion_r1&metric=duplicated_lines_density`
-- En la vista **Code** de la base se ven resaltados los bloques duplicados. Eso es lo más visual.
+- En la vista **Code** de la base se ven resaltados los bloques duplicados.
 
-### Escenario C: mostrar el diff del agente
+### 6.7 Regenerar imágenes si se necesitan
 
-```bash
-less results/runs/A1_P6_reposicion_r1/patch.diff
-```
-
-Se ve cómo el agente borra el cálculo duplicado y crea una sola función.
-
-### Regenerar imágenes si se necesitan
-
-- `python scripts/render_capturas.py`: capturas de terminal en `docs/capturas/`.
+- `python scripts/render_capturas.py`: capturas de terminal en `docs/capturas/` (sirven de respaldo de cada clip).
 - `python scripts/diagramas.py`: diagramas de arquitecturas y del flujo.
 
 ---
 
-## 8. Momentos clave para que la exposición impacte
+## 7. Momentos clave para que la exposición impacte
 
 1. **El dato estrella:** "La autorrevisión gasta **6 veces más** y no mejora nada." Va en un slide solo, con el número grande en rojo.
 2. **La paradoja de los revisores:** "Revisaron 18 parches, aprobaron 17 y no encontraron **ningún** defecto real."
@@ -308,4 +329,5 @@ Se ve cómo el agente borra el cálculo duplicado y crea una sola función.
 4. **La conexión con el curso:** "Cada arquitectura es una práctica de revisión del sílabo hecha por IA: autorrevisión, revisión por pares e inspección de Fagan."
 5. **El costo total:** "72 experimentos por US$ 1." Muestra que es replicable por cualquier equipo.
 6. **La honestidad científica:** "Nos salió todo 100 %. Por eso subimos la dificultad y probamos 5 modelos antes de concluir." Los profesores valoran mucho esto.
+7. **El proyecto existe y corre:** los clips de terminal demuestran que no es solo un documento; cada número del paper sale de un script que se puede volver a ejecutar.
 

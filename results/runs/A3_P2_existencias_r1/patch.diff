@@ -1,0 +1,48 @@
+diff --git a/app/main.py b/app/main.py
+index 0ab6e4b..709f330 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -54,6 +54,14 @@ class ProductTotal(BaseModel):
+     total: int
+ 
+ 
++class LowStockItem(BaseModel):
++    """Producto con existencia total por debajo del umbral indicado."""
++
++    product_id: int
++    total: int
++    missing: int
++
++
+ _warehouses: dict[str, WarehouseIn] = {}
+ # Clave: (product_id, código de almacén) -> cantidad
+ _stock: dict[tuple[int, str], int] = {}
+@@ -156,6 +164,28 @@ def stock_totals() -> list[ProductTotal]:
+     return [ProductTotal(product_id=pid, total=totals[pid]) for pid in sorted(totals)]
+ 
+ 
++@app.get("/stock/low", response_model=list[LowStockItem])
++def low_stock(threshold: int = 10, warehouse: str | None = None,
++              include_inactive: bool = False) -> list[LowStockItem]:
++    """Productos cuya existencia total (en los almacenes considerados) es menor que el umbral."""
++    if threshold < 0:
++        raise HTTPException(status_code=422, detail="invalid_threshold")
++    if warehouse is not None:
++        _warehouse_or_404(warehouse)
++        considered = {warehouse}
++    else:
++        considered = {code for code, wh in _warehouses.items()
++                      if include_inactive or wh.active}
++    totals: dict[int, int] = {}
++    for (pid, wh), qty in _stock.items():
++        if wh in considered:
++            totals[pid] = totals.get(pid, 0) + qty
++    items = [LowStockItem(product_id=pid, total=total, missing=threshold - total)
++             for pid, total in totals.items() if total < threshold]
++    items.sort(key=lambda item: (item.total, item.product_id))
++    return items
++
++
+ @app.get("/stock/{product_id}", response_model=list[StockEntry])
+ def get_product_stock(product_id: int) -> list[StockEntry]:
+     """Lista las existencias de un producto en cada almacén."""

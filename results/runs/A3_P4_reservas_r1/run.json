@@ -1,0 +1,34 @@
+{
+  "run_id": "A3_P4_reservas_r1",
+  "arch": "A3",
+  "project": "P4_reservas",
+  "rep": 1,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "ok",
+  "error": null,
+  "stop_reason": "approved",
+  "duration_s": 46.67,
+  "llm_calls": 11,
+  "input_tokens": 39442,
+  "output_tokens": 7852,
+  "calls_by_role": {
+    "implementer": 7,
+    "reviewer": 4,
+    "corrector": 0
+  },
+  "review": {
+    "approved": true,
+    "issues": [
+      "(Menor) Formato de error 422 heterogéneo: `quantity > reservada` devuelve {\"detail\": \"invalid_quantity\"} mientras que `quantity < 1` produce el cuerpo de validación estándar de FastAPI (ge=1). Si los tests esperan un detalle uniforme, considerá validar también el límite inferior en el handler para devolver el mismo formato.",
+      "(Menor) Orden de validaciones en `cancel_reservation`: los 409 de estado se evalúan antes que la validación de `quantity`, así que una reserva ya cancelada/confirmada con `quantity` inválido devuelve 409 en lugar de 422. Es consistente con el criterio 4, pero conviene dejarlo documentado/intencional.",
+      "(Menor) Tras una cancelación parcial seguida de otra que agota el resto, la reserva queda `\"cancelled\"` con la cantidad restante (no con la cantidad original inicial), por la propia reducción previa de `quantity`. Si \"conservando su cantidad original\" debe interpretarse como la cantidad inicial de la reserva, habría que persistir ese valor."
+    ]
+  },
+  "budget_total": 30,
+  "started_at": "2026-12-06T05:11:57.854177+00:00",
+  "finished_at": "2026-12-06T05:12:44.573174+00:00"
+}

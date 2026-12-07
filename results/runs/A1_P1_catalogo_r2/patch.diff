@@ -1,0 +1,134 @@
+diff --git a/app/main.py b/app/main.py
+index 748945a..5defca8 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -4,32 +4,65 @@ Servicio REST del catálogo: alta, consulta con filtros, actualización total y
+ baja, carga masiva y resumen por categoría. Almacenamiento en memoria (sin base de datos).
+ """
+ from fastapi import FastAPI, HTTPException, Query, Response
+-from pydantic import BaseModel, Field
++from pydantic import BaseModel, Field, field_validator, model_validator
+ 
+ app = FastAPI(title="P1 - Catálogo de productos")
+ 
++# Campos que nunca pueden quedar en null al actualizar parcialmente.
++_NON_NULLABLE_PATCH_FIELDS = ("sku", "name", "price", "category")
++
++
++def _normalize_sku(value: str) -> str:
++    """Normaliza un SKU: sin espacios en los extremos y en mayúsculas."""
++    normalized = value.strip().upper()
++    if not normalized:
++        raise ValueError("sku must not be empty")
++    return normalized
++
+ 
+ class ProductIn(BaseModel):
+     """Datos que envía el cliente al crear o reemplazar un producto."""
+ 
+     sku: str
+     name: str = Field(min_length=1)
+-    price: float
++    price: float = Field(gt=0)
+     category: str = Field(min_length=1)
+     active: bool = True
+     tags: list[str] = []
+ 
++    @field_validator("sku")
++    @classmethod
++    def _validate_sku(cls, value: str) -> str:
++        return _normalize_sku(value)
++
+ 
+ class ProductPatch(BaseModel):
+     """Actualización parcial: solo se modifican los campos enviados."""
+ 
+     sku: str | None = None
+     name: str | None = Field(default=None, min_length=1)
+-    price: float | None = None
++    price: float | None = Field(default=None, gt=0)
+     category: str | None = Field(default=None, min_length=1)
+     active: bool | None = None
+     tags: list[str] | None = None
+ 
++    @field_validator("sku")
++    @classmethod
++    def _validate_sku(cls, value: str | None) -> str | None:
++        if value is None:
++            return None
++        return _normalize_sku(value)
++
++    @model_validator(mode="before")
++    @classmethod
++    def _reject_explicit_nulls(cls, data):
++        """Un campo no anulable enviado como null se rechaza con 422."""
++        if isinstance(data, dict):
++            for field in _NON_NULLABLE_PATCH_FIELDS:
++                if field in data and data[field] is None:
++                    raise ValueError(f"{field} must not be null")
++        return data
++
+ 
+ class Product(ProductIn):
+     """Producto almacenado, con su identificador."""
+@@ -64,6 +97,15 @@ def _get_or_404(product_id: int) -> Product:
+     return product
+ 
+ 
++def _ensure_unique_sku(sku: str, exclude_id: int | None = None) -> None:
++    """Lanza 409 si otro producto ya usa el SKU normalizado indicado."""
++    for product in _products.values():
++        if product.id == exclude_id:
++            continue
++        if product.sku == sku:
++            raise HTTPException(status_code=409, detail="duplicate_sku")
++
++
+ def _store_new(data: ProductIn) -> Product:
+     """Guarda un producto nuevo con id autoincremental."""
+     global _next_id
+@@ -94,12 +136,23 @@ def _matches(product: Product, category: str | None, q: str | None,
+ @app.post("/products", status_code=201, response_model=Product)
+ def create_product(data: ProductIn) -> Product:
+     """Crea un producto nuevo."""
++    _ensure_unique_sku(data.sku)
+     return _store_new(data)
+ 
+ 
+ @app.post("/products/bulk", status_code=201, response_model=list[Product])
+ def create_products_bulk(items: list[ProductIn]) -> list[Product]:
+-    """Crea varios productos en una sola petición, en el orden recibido."""
++    """Crea varios productos en una sola petición, en el orden recibido.
++
++    Es una operación todo o nada: si algún SKU se repite contra el catálogo o
++    dentro del propio lote, no se crea ninguno.
++    """
++    seen: set[str] = set()
++    for item in items:
++        if item.sku in seen:
++            raise HTTPException(status_code=409, detail="duplicate_sku")
++        seen.add(item.sku)
++        _ensure_unique_sku(item.sku)
+     return [_store_new(item) for item in items]
+ 
+ 
+@@ -129,6 +182,7 @@ def get_product(product_id: int) -> Product:
+ def replace_product(product_id: int, data: ProductIn) -> Product:
+     """Reemplaza todos los datos de un producto existente."""
+     _get_or_404(product_id)
++    _ensure_unique_sku(data.sku, exclude_id=product_id)
+     product = Product(id=product_id, **data.model_dump())
+     _products[product_id] = product
+     return product
+@@ -139,6 +193,8 @@ def update_product(product_id: int, data: ProductPatch) -> Product:
+     """Modifica solo los campos enviados de un producto existente."""
+     current = _get_or_404(product_id)
+     changes = data.model_dump(exclude_unset=True)
++    if "sku" in changes:
++        _ensure_unique_sku(changes["sku"], exclude_id=product_id)
+     product = current.model_copy(update=changes)
+     _products[product_id] = product
+     return product
+diff --git a/tests/test_tmp_verify.py b/tests/test_tmp_verify.py
+new file mode 100644
+index 0000000..e69de29

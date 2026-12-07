@@ -1,0 +1,194 @@
+diff --git a/app/main.py b/app/main.py
+index 748945a..e036343 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -3,18 +3,32 @@
+ Servicio REST del catálogo: alta, consulta con filtros, actualización total y parcial,
+ baja, carga masiva y resumen por categoría. Almacenamiento en memoria (sin base de datos).
+ """
++from typing import Annotated
++
+ from fastapi import FastAPI, HTTPException, Query, Response
+-from pydantic import BaseModel, Field
++from pydantic import AfterValidator, BaseModel, Field, model_validator
+ 
+ app = FastAPI(title="P1 - Catálogo de productos")
+ 
+ 
++def _normalize_sku(value: str) -> str:
++    """Normaliza un SKU: sin espacios en los extremos y en mayúsculas."""
++    normalized = value.strip().upper()
++    if not normalized:
++        raise ValueError("sku must not be empty")
++    return normalized
++
++
++#: SKU ya normalizado (se valida al construir cualquier modelo de entrada).
++Sku = Annotated[str, AfterValidator(_normalize_sku)]
++
++
+ class ProductIn(BaseModel):
+     """Datos que envía el cliente al crear o reemplazar un producto."""
+ 
+-    sku: str
++    sku: Sku
+     name: str = Field(min_length=1)
+-    price: float
++    price: float = Field(gt=0)
+     category: str = Field(min_length=1)
+     active: bool = True
+     tags: list[str] = []
+@@ -23,13 +37,21 @@ class ProductIn(BaseModel):
+ class ProductPatch(BaseModel):
+     """Actualización parcial: solo se modifican los campos enviados."""
+ 
+-    sku: str | None = None
++    sku: Sku | None = None
+     name: str | None = Field(default=None, min_length=1)
+-    price: float | None = None
++    price: float | None = Field(default=None, gt=0)
+     category: str | None = Field(default=None, min_length=1)
+     active: bool | None = None
+     tags: list[str] | None = None
+ 
++    @model_validator(mode="after")
++    def _reject_explicit_nulls(self) -> "ProductPatch":
++        """Un `null` explícito en sku o price no es un valor válido."""
++        for field in ("sku", "price"):
++            if field in self.model_fields_set and getattr(self, field) is None:
++                raise ValueError(f"{field} must not be null")
++        return self
++
+ 
+ class Product(ProductIn):
+     """Producto almacenado, con su identificador."""
+@@ -64,6 +86,13 @@ def _get_or_404(product_id: int) -> Product:
+     return product
+ 
+ 
++def _ensure_sku_available(sku: str, exclude_id: int | None = None) -> None:
++    """Lanza 409 si otro producto ya usa el SKU normalizado indicado."""
++    for product in _products.values():
++        if product.id != exclude_id and product.sku == sku:
++            raise HTTPException(status_code=409, detail="duplicate_sku")
++
++
+ def _store_new(data: ProductIn) -> Product:
+     """Guarda un producto nuevo con id autoincremental."""
+     global _next_id
+@@ -94,12 +123,23 @@ def _matches(product: Product, category: str | None, q: str | None,
+ @app.post("/products", status_code=201, response_model=Product)
+ def create_product(data: ProductIn) -> Product:
+     """Crea un producto nuevo."""
++    _ensure_sku_available(data.sku)
+     return _store_new(data)
+ 
+ 
+ @app.post("/products/bulk", status_code=201, response_model=list[Product])
+ def create_products_bulk(items: list[ProductIn]) -> list[Product]:
+-    """Crea varios productos en una sola petición, en el orden recibido."""
++    """Crea varios productos en una sola petición, en el orden recibido.
++
++    Es todo o nada: si algún SKU está repetido (contra el catálogo o dentro del
++    propio lote) no se crea ninguno.
++    """
++    seen: set[str] = set()
++    for item in items:
++        if item.sku in seen:
++            raise HTTPException(status_code=409, detail="duplicate_sku")
++        seen.add(item.sku)
++        _ensure_sku_available(item.sku)
+     return [_store_new(item) for item in items]
+ 
+ 
+@@ -129,6 +169,7 @@ def get_product(product_id: int) -> Product:
+ def replace_product(product_id: int, data: ProductIn) -> Product:
+     """Reemplaza todos los datos de un producto existente."""
+     _get_or_404(product_id)
++    _ensure_sku_available(data.sku, exclude_id=product_id)
+     product = Product(id=product_id, **data.model_dump())
+     _products[product_id] = product
+     return product
+@@ -139,6 +180,8 @@ def update_product(product_id: int, data: ProductPatch) -> Product:
+     """Modifica solo los campos enviados de un producto existente."""
+     current = _get_or_404(product_id)
+     changes = data.model_dump(exclude_unset=True)
++    if "sku" in changes:
++        _ensure_sku_available(changes["sku"], exclude_id=product_id)
+     product = current.model_copy(update=changes)
+     _products[product_id] = product
+     return product
+diff --git a/tests/test_sku_price_rules.py b/tests/test_sku_price_rules.py
+new file mode 100644
+index 0000000..f1d8dcc
+--- /dev/null
++++ b/tests/test_sku_price_rules.py
+@@ -0,0 +1,61 @@
++"""Pruebas de las reglas de SKU y precio (normalización, unicidad, atomicidad)."""
++
++
++def _p(**kw):
++    d = {"sku": "ABC-1", "name": "Tornillo", "price": 1.5, "category": "ferreteria"}
++    d.update(kw)
++    return d
++
++
++def test_normalizacion_sku(client):
++    r = client.post("/products", json=_p(sku="  ab-1 "))
++    assert r.status_code == 201
++    assert r.json()["sku"] == "AB-1"
++    assert client.post("/products", json=_p(sku="   ")).status_code == 422
++
++
++def test_sku_duplicado(client):
++    assert client.post("/products", json=_p(sku="A-1")).status_code == 201
++    r = client.post("/products", json=_p(sku=" a-1 "))
++    assert r.status_code == 409
++    assert r.json() == {"detail": "duplicate_sku"}
++    pid = client.post("/products", json=_p(sku="B-2")).json()["id"]
++    assert client.put(f"/products/{pid}", json=_p(sku="A-1")).status_code == 409
++    assert client.patch(f"/products/{pid}", json={"sku": "a-1"}).status_code == 409
++    # conservar el propio SKU (aunque cambien espacios/mayúsculas) está permitido
++    assert client.put(f"/products/{pid}", json=_p(sku=" b-2 ")).status_code == 200
++    assert client.patch(f"/products/{pid}", json={"sku": "B-2"}).status_code == 200
++
++
++def test_precio_mayor_que_cero(client):
++    assert client.post("/products", json=_p(price=0)).status_code == 422
++    assert client.post("/products", json=_p(price=-1)).status_code == 422
++    pid = client.post("/products", json=_p()).json()["id"]
++    assert client.put(f"/products/{pid}", json=_p(price=0)).status_code == 422
++    assert client.patch(f"/products/{pid}", json={"price": 0}).status_code == 422
++    assert client.get(f"/products/{pid}").json()["price"] == 1.5
++
++
++def test_patch_nulos_e_invalidos(client):
++    pid = client.post("/products", json=_p()).json()["id"]
++    assert client.patch(f"/products/{pid}", json={"sku": None}).status_code == 422
++    assert client.patch(f"/products/{pid}", json={"price": None}).status_code == 422
++    assert client.patch(f"/products/{pid}", json={"sku": "  "}).status_code == 422
++    product = client.get(f"/products/{pid}").json()
++    assert product["sku"] == "ABC-1" and product["price"] == 1.5
++
++
++def test_bulk_todo_o_nada(client):
++    assert client.post("/products/bulk", json=[_p(sku="A-1"), _p(sku="a-1 ")]).status_code == 409
++    assert client.get("/products").json() == []
++    assert client.post("/products/bulk", json=[_p(sku="A-1"), _p(sku="B-2", price=0)]).status_code == 422
++    assert client.get("/products").json() == []
++    client.post("/products", json=_p(sku="C-3"))
++    assert client.post("/products/bulk", json=[_p(sku="D-4"), _p(sku="c-3")]).status_code == 409
++    assert [p["sku"] for p in client.get("/products").json()] == ["C-3"]
++
++
++def test_sku_libre_tras_eliminar(client):
++    pid = client.post("/products", json=_p(sku="A-1")).json()["id"]
++    client.delete(f"/products/{pid}")
++    assert client.post("/products", json=_p(sku="a-1")).status_code == 201
+diff --git a/tests/test_tmp_check.py b/tests/test_tmp_check.py
+new file mode 100644
+index 0000000..51df4db
+--- /dev/null
++++ b/tests/test_tmp_check.py
+@@ -0,0 +1 @@
++"""Placeholder sin pruebas (archivo auxiliar vacío)."""

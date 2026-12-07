@@ -1,0 +1,27 @@
+{
+  "run_id": "A3_P2_existencias_r1",
+  "arch": "A3",
+  "project": "P2_existencias",
+  "rep": 1,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "ok",
+  "error": null,
+  "stop_reason": "finish",
+  "duration_s": 39.36,
+  "llm_calls": 12,
+  "input_tokens": 46112,
+  "output_tokens": 8001,
+  "calls_by_role": {
+    "implementer": 7,
+    "reviewer": 5,
+    "corrector": 0
+  },
+  "review": null,
+  "budget_total": 30,
+  "started_at": "2026-12-06T05:54:54.734466+00:00",
+  "finished_at": "2026-12-06T05:55:34.108988+00:00"
+}

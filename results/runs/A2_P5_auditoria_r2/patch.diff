@@ -1,0 +1,192 @@
+diff --git a/app/main.py b/app/main.py
+index 91a395d..46e57fc 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -3,16 +3,18 @@
+ Registra los ajustes manuales de stock (quién, cuánto y por qué), su aprobación o rechazo
+ por un supervisor y un resumen neto por producto. Almacenamiento en memoria.
+ """
+-from datetime import datetime
++from datetime import date, datetime
+ from typing import Literal
+ 
+-from fastapi import FastAPI, HTTPException
+-from pydantic import BaseModel, Field
++from fastapi import FastAPI, HTTPException, Query
++from pydantic import BaseModel, Field, field_validator
+ 
+ app = FastAPI(title="P5 - Auditoría de ajustes")
+ 
+ Status = Literal["pending", "approved", "rejected"]
+ 
++REASON_MIN_LENGTH = 5
++
+ 
+ class AdjustmentIn(BaseModel):
+     """Ajuste que envía el cliente.
+@@ -27,6 +29,23 @@ class AdjustmentIn(BaseModel):
+     reason: str
+     created_at: datetime | None = None
+ 
++    @field_validator("delta")
++    @classmethod
++    def _delta_not_zero(cls, value: int) -> int:
++        """Un ajuste sin cambio de stock no tiene sentido."""
++        if value == 0:
++            raise ValueError("delta_must_not_be_zero")
++        return value
++
++    @field_validator("reason")
++    @classmethod
++    def _reason_valid(cls, value: str) -> str:
++        """El motivo es obligatorio, se guarda sin espacios extremos y exige un mínimo."""
++        cleaned = value.strip()
++        if len(cleaned) < REASON_MIN_LENGTH:
++            raise ValueError("reason_too_short")
++        return cleaned
++
+ 
+ class Adjustment(BaseModel):
+     """Ajuste registrado."""
+@@ -82,6 +101,8 @@ def _adjustment_or_404(adjustment_id: int) -> Adjustment:
+ def _review(adjustment_id: int, data: ReviewIn, new_status: Status) -> Adjustment:
+     """Cambia el estado de un ajuste pendiente y registra quién lo revisó."""
+     adjustment = _adjustment_or_404(adjustment_id)
++    if data.approver == adjustment.user:
++        raise HTTPException(status_code=403, detail="self_approval_forbidden")
+     if adjustment.status != "pending":
+         raise HTTPException(status_code=409, detail="already_reviewed")
+     adjustment.status = new_status
+@@ -107,9 +128,31 @@ def create_adjustment(data: AdjustmentIn) -> Adjustment:
+ 
+ 
+ @app.get("/adjustments", response_model=list[Adjustment])
+-def list_adjustments() -> list[Adjustment]:
+-    """Lista todos los ajustes registrados."""
+-    return list(_adjustments.values())
++def list_adjustments(
++    user: str | None = None,
++    product_id: int | None = None,
++    status: Status | None = None,
++    date_from: date | None = None,
++    date_to: date | None = None,
++    limit: int = Query(50, ge=1, le=100),
++    offset: int = Query(0, ge=0),
++) -> list[Adjustment]:
++    """Lista los ajustes registrados, con filtros combinables, orden y paginación."""
++    if date_from is not None and date_to is not None and date_from > date_to:
++        raise HTTPException(status_code=422, detail="invalid_date_range")
++
++    selected = [
++        adj for adj in _adjustments.values()
++        if (user is None or adj.user == user)
++        and (product_id is None or adj.product_id == product_id)
++        and (status is None or adj.status == status)
++        and (date_from is None or adj.created_at.date() >= date_from)
++        and (date_to is None or adj.created_at.date() <= date_to)
++    ]
++    # Más reciente primero; a igual fecha, el id mayor. Se comparan las fechas
++    # "de reloj" (sin zona horaria) para poder mezclar valores con y sin tzinfo.
++    selected.sort(key=lambda adj: (adj.created_at.replace(tzinfo=None), adj.id), reverse=True)
++    return selected[offset:offset + limit]
+ 
+ 
+ @app.get("/adjustments/summary", response_model=list[ProductSummary])
+diff --git a/check_out.txt b/check_out.txt
+new file mode 100644
+index 0000000..d2e6968
+--- /dev/null
++++ b/check_out.txt
+@@ -0,0 +1,27 @@
++reason 4 chars: 422
++reason 5 chars: 201
++reason espacios: 422
++reason ausente: 422
++reason null: 422
++delta 0: 422
++reason guardado: 'merma' 201
++self approve: 403 {'detail': 'self_approval_forbidden'}
++estado tras self: pending
++self reject: 403
++otro approve: 200
++doble revision: 409
++todos: [(5, '2026-01-12T10:00:00Z'), (4, '2026-01-12T10:00:00'), (3, '2026-01-11T10:00:00'), (2, '2026-01-11T10:00:00'), (1, '2026-01-10T10:00:00')]
++user=ana: [5, 4, 3, 1]
++product=2: [3, 2]
++status=approved: [1]
++rango incl: [3, 2]
++combo: [5, 4, 1]
++rango invertido: 422
++fecha mala: 422
++limit 2: [5, 4]
++offset 2: [3, 2]
++limit 0: 422
++limit 101: 422
++offset -1: 422
++status invalido: 422
++summary: [{'product_id': 1, 'net_delta': -2, 'approved_count': 1}]
+\ No newline at end of file
+diff --git a/tests/test_tmp_check.py b/tests/test_tmp_check.py
+new file mode 100644
+index 0000000..d575e5c
+--- /dev/null
++++ b/tests/test_tmp_check.py
+@@ -0,0 +1,58 @@
++from fastapi.testclient import TestClient
++
++from app.main import app, reset_state
++
++
++def _adj(**kw):
++    d = {"product_id": 1, "delta": -2, "user": "ana", "reason": "merma por rotura"}
++    d.update(kw)
++    return d
++
++
++def test_check():
++    out = []
++    reset_state()
++    c = TestClient(app)
++
++    # criterio 1
++    out.append(f"reason 4 chars: {c.post('/adjustments', json=_adj(reason='abcd')).status_code}")
++    out.append(f"reason 5 chars: {c.post('/adjustments', json=_adj(reason='abcde')).status_code}")
++    out.append(f"reason espacios: {c.post('/adjustments', json=_adj(reason='   ab   ')).status_code}")
++    out.append(f"reason ausente: {c.post('/adjustments', json={k: v for k, v in _adj().items() if k != 'reason'}).status_code}")
++    out.append(f"reason null: {c.post('/adjustments', json=_adj(reason=None)).status_code}")
++    out.append(f"delta 0: {c.post('/adjustments', json=_adj(delta=0)).status_code}")
++    r = c.post("/adjustments", json=_adj(reason="  merma  "))
++    out.append(f"reason guardado: {r.json()['reason']!r} {r.status_code}")
++
++    # criterio 2
++    out.append(f"self approve: {c.post('/adjustments/1/approve', json={'approver': 'ana'}).status_code} "
++               f"{c.post('/adjustments/1/approve', json={'approver': 'ana'}).json()}")
++    out.append(f"estado tras self: {c.get('/adjustments/1').json()['status']}")
++    out.append(f"self reject: {c.post('/adjustments/1/reject', json={'approver': 'ana'}).status_code}")
++    out.append(f"otro approve: {c.post('/adjustments/1/approve', json={'approver': 'jefe'}).status_code}")
++    out.append(f"doble revision: {c.post('/adjustments/1/approve', json={'approver': 'jefe'}).status_code}")
++
++    # criterios 3-5
++    reset_state()
++    for u, p, d in [("ana", 1, "2026-01-10"), ("luis", 2, "2026-01-11"),
++                    ("ana", 2, "2026-01-11"), ("ana", 1, "2026-01-12")]:
++        c.post("/adjustments", json=_adj(user=u, product_id=p, created_at=f"{d}T10:00:00"))
++    c.post("/adjustments", json=_adj(created_at="2026-01-12T10:00:00+00:00"))
++    c.post("/adjustments/1/approve", json={"approver": "jefe"})
++    out.append(f"todos: {[(a['id'], a['created_at']) for a in c.get('/adjustments').json()]}")
++    out.append(f"user=ana: {[a['id'] for a in c.get('/adjustments', params={'user': 'ana'}).json()]}")
++    out.append(f"product=2: {[a['id'] for a in c.get('/adjustments', params={'product_id': 2}).json()]}")
++    out.append(f"status=approved: {[a['id'] for a in c.get('/adjustments', params={'status': 'approved'}).json()]}")
++    out.append(f"rango incl: {[a['id'] for a in c.get('/adjustments', params={'date_from': '2026-01-11', 'date_to': '2026-01-11'}).json()]}")
++    out.append(f"combo: {[a['id'] for a in c.get('/adjustments', params={'user': 'ana', 'product_id': 1, 'date_from': '2026-01-10', 'date_to': '2026-01-12'}).json()]}")
++    out.append(f"rango invertido: {c.get('/adjustments', params={'date_from': '2026-01-12', 'date_to': '2026-01-11'}).status_code}")
++    out.append(f"fecha mala: {c.get('/adjustments', params={'date_from': '2026/01/12'}).status_code}")
++    out.append(f"limit 2: {[a['id'] for a in c.get('/adjustments', params={'limit': 2}).json()]}")
++    out.append(f"offset 2: {[a['id'] for a in c.get('/adjustments', params={'limit': 2, 'offset': 2}).json()]}")
++    out.append(f"limit 0: {c.get('/adjustments', params={'limit': 0}).status_code}")
++    out.append(f"limit 101: {c.get('/adjustments', params={'limit': 101}).status_code}")
++    out.append(f"offset -1: {c.get('/adjustments', params={'offset': -1}).status_code}")
++    out.append(f"status invalido: {c.get('/adjustments', params={'status': 'x'}).status_code}")
++    out.append(f"summary: {c.get('/adjustments/summary').json()}")
++    with open("check_out.txt", "w") as f:
++        f.write("\n".join(out))

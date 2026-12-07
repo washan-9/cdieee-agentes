@@ -1,0 +1,117 @@
+diff --git a/app/main.py b/app/main.py
+index 91a395d..bc6e99b 100644
+--- a/app/main.py
++++ b/app/main.py
+@@ -3,16 +3,18 @@
+ Registra los ajustes manuales de stock (quién, cuánto y por qué), su aprobación o rechazo
+ por un supervisor y un resumen neto por producto. Almacenamiento en memoria.
+ """
+-from datetime import datetime
++from datetime import date, datetime, timezone
+ from typing import Literal
+ 
+-from fastapi import FastAPI, HTTPException
+-from pydantic import BaseModel, Field
++from fastapi import FastAPI, HTTPException, Query
++from pydantic import BaseModel, Field, field_validator
+ 
+ app = FastAPI(title="P5 - Auditoría de ajustes")
+ 
+ Status = Literal["pending", "approved", "rejected"]
+ 
++REASON_MIN_LENGTH = 5
++
+ 
+ class AdjustmentIn(BaseModel):
+     """Ajuste que envía el cliente.
+@@ -27,6 +29,23 @@ class AdjustmentIn(BaseModel):
+     reason: str
+     created_at: datetime | None = None
+ 
++    @field_validator("reason")
++    @classmethod
++    def _validate_reason(cls, value: str) -> str:
++        """El motivo es obligatorio, se guarda sin espacios y exige un mínimo de caracteres."""
++        cleaned = value.strip()
++        if len(cleaned) < REASON_MIN_LENGTH:
++            raise ValueError(f"reason must have at least {REASON_MIN_LENGTH} characters")
++        return cleaned
++
++    @field_validator("delta")
++    @classmethod
++    def _validate_delta(cls, value: int) -> int:
++        """Un ajuste de 0 no tiene sentido."""
++        if value == 0:
++            raise ValueError("delta must not be 0")
++        return value
++
+ 
+ class Adjustment(BaseModel):
+     """Ajuste registrado."""
+@@ -82,6 +101,8 @@ def _adjustment_or_404(adjustment_id: int) -> Adjustment:
+ def _review(adjustment_id: int, data: ReviewIn, new_status: Status) -> Adjustment:
+     """Cambia el estado de un ajuste pendiente y registra quién lo revisó."""
+     adjustment = _adjustment_or_404(adjustment_id)
++    if data.approver == adjustment.user:
++        raise HTTPException(status_code=403, detail="self_approval_forbidden")
+     if adjustment.status != "pending":
+         raise HTTPException(status_code=409, detail="already_reviewed")
+     adjustment.status = new_status
+@@ -89,6 +110,14 @@ def _review(adjustment_id: int, data: ReviewIn, new_status: Status) -> Adjustmen
+     return adjustment
+ 
+ 
++def _sort_key(adjustment: Adjustment) -> tuple[datetime, int]:
++    """Clave de orden: fecha (normalizada a naive) y, a igualdad, el id."""
++    created_at = adjustment.created_at
++    if created_at.tzinfo is not None:
++        created_at = created_at.astimezone(timezone.utc).replace(tzinfo=None)
++    return (created_at, adjustment.id)
++
++
+ @app.post("/adjustments", status_code=201, response_model=Adjustment)
+ def create_adjustment(data: AdjustmentIn) -> Adjustment:
+     """Registra un ajuste de inventario (queda pendiente de revisión)."""
+@@ -107,9 +136,33 @@ def create_adjustment(data: AdjustmentIn) -> Adjustment:
+ 
+ 
+ @app.get("/adjustments", response_model=list[Adjustment])
+-def list_adjustments() -> list[Adjustment]:
+-    """Lista todos los ajustes registrados."""
+-    return list(_adjustments.values())
++def list_adjustments(
++    user: str | None = None,
++    product_id: int | None = None,
++    status: Status | None = None,
++    date_from: date | None = None,
++    date_to: date | None = None,
++    limit: int = Query(50, ge=1, le=100),
++    offset: int = Query(0, ge=0),
++) -> list[Adjustment]:
++    """Lista los ajustes, con filtros combinables, orden descendente y paginación."""
++    if date_from is not None and date_to is not None and date_from > date_to:
++        raise HTTPException(status_code=422, detail="invalid_date_range")
++
++    items = list(_adjustments.values())
++    if user is not None:
++        items = [adj for adj in items if adj.user == user]
++    if product_id is not None:
++        items = [adj for adj in items if adj.product_id == product_id]
++    if status is not None:
++        items = [adj for adj in items if adj.status == status]
++    if date_from is not None:
++        items = [adj for adj in items if adj.created_at.date() >= date_from]
++    if date_to is not None:
++        items = [adj for adj in items if adj.created_at.date() <= date_to]
++
++    items.sort(key=_sort_key, reverse=True)
++    return items[offset:offset + limit]
+ 
+ 
+ @app.get("/adjustments/summary", response_model=list[ProductSummary])
+diff --git a/check.py b/check.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/tests/test_tmp_check.py b/tests/test_tmp_check.py
+new file mode 100644
+index 0000000..e69de29

@@ -1,0 +1,27 @@
+{
+  "run_id": "A2_P4_reservas_r3",
+  "arch": "A2",
+  "project": "P4_reservas",
+  "rep": 3,
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "base_url": "https://openrouter.ai/api/v1",
+  "temperature": 0,
+  "seed": 2026,
+  "prompts_hash": "6f60f02123e4",
+  "status": "ok",
+  "error": null,
+  "stop_reason": "finish",
+  "duration_s": 71.25,
+  "llm_calls": 25,
+  "input_tokens": 212343,
+  "output_tokens": 13951,
+  "calls_by_role": {
+    "implementer": 25,
+    "reviewer": 0,
+    "corrector": 0
+  },
+  "review": null,
+  "budget_total": 30,
+  "started_at": "2026-12-06T05:35:40.177451+00:00",
+  "finished_at": "2026-12-06T05:36:51.452499+00:00"
+}
